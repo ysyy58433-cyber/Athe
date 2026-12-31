@@ -1,0 +1,14 @@
+[project]
+name = "auth-security-starter-backend"
+version = "1.0.0"
+description = "Auth & Security Starter backend"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
