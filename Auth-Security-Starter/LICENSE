@@ -1,0 +1,17 @@
+Copyright (c) 2026 Athe Auth & Security contributors / rights holder.
+All rights reserved.
+
+NO COMMERCIAL LICENSE GRANTED.
+
+This repository/package is provided for evaluation and internal development only unless and until a written commercial license is granted by the rightful owner(s).
+
+Before any sale, sublicensing, public distribution, or commercial use, you must:
+1. Confirm ownership/authorship of all included code and documentation.
+2. Review and comply with all third-party dependency licenses.
+3. Resolve any rights/attribution obligations for code derived from Bayan or any other source.
+4. Obtain written permission/license terms from the rights holder(s).
+
+The maintainers/contributors do not grant rights to third-party code, and do not represent that all included material is cleared for commercial redistribution.
+
+THIRD-PARTY COMPONENTS
+This product depends on third-party open-source packages (see backend/requirements.txt, frontend/package.json). Those components remain under their respective licenses.
