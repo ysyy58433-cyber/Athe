@@ -66,7 +66,12 @@ def get_user_permissions(db: Session, user: User) -> list[str]:
         select(Permission.code)
         .join(RolePermission, RolePermission.permission_id == Permission.id)
         .join(UserRole, UserRole.role_id == RolePermission.role_id)
-        .where(UserRole.user_id == user.id, UserRole.tenant_id == user.tenant_id)
+        .where(
+            UserRole.user_id == user.id,
+            UserRole.tenant_id == user.tenant_id,
+            RolePermission.tenant_id == user.tenant_id,
+            Permission.tenant_id == user.tenant_id,
+        )
         .distinct()
     )
     return sorted(db.scalars(stmt).all())

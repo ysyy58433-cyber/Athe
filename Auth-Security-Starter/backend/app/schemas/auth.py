@@ -51,7 +51,6 @@ class RegisterIn(BaseModel):
 class RegisterOut(BaseModel):
     user: UserOut
     email_verification_required: bool = True
-    verification_token_debug: str | None = None
 
 
 class LoginIn(BaseModel):

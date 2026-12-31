@@ -62,6 +62,11 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     return auth_service.logout(db, request=request, response=response)
 
 
+@router.post("/logout-all", response_model=MessageOut)
+def logout_all(request: Request, response: Response, db: Session = Depends(get_db)):
+    return auth_service.logout_all(db, request=request, response=response)
+
+
 @router.post("/forgot-password")
 def forgot_password(payload: ForgotPasswordIn, request: Request, db: Session = Depends(get_db)):
     return auth_service.forgot_password(db, email=payload.email, tenant_id=payload.tenant_id, request=request)

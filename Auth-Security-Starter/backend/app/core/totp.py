@@ -16,10 +16,10 @@ class TotpSetup:
     otpauth_uri: str
 
 
-def _get_aes_key() -> bytes | None:
+def _get_aes_key() -> bytes:
     key_hex = (get_settings().totp_encryption_key or "").strip()
     if not key_hex:
-        return None
+        raise ValueError("TOTP_ENCRYPTION_KEY is required (64 hex characters / 32 bytes)")
     try:
         key = bytes.fromhex(key_hex)
     except ValueError as e:
@@ -30,25 +30,16 @@ def _get_aes_key() -> bytes | None:
 
 
 def encrypt_secret(secret: str) -> str:
-    key = _get_aes_key()
-    if key is None:
-        # dev fallback; production should set key
-        return "b64:" + base64.b64encode(secret.encode("utf-8")).decode("utf-8")
-    aes = AESGCM(key)
+    aes = AESGCM(_get_aes_key())
     nonce = os.urandom(12)
     ct = aes.encrypt(nonce, secret.encode("utf-8"), None)
     return "v1:" + base64.urlsafe_b64encode(nonce + ct).decode("utf-8")
 
 
 def decrypt_secret(value: str) -> str:
-    if value.startswith("b64:"):
-        return base64.b64decode(value[4:].encode("utf-8")).decode("utf-8")
     if not value.startswith("v1:"):
-        # legacy/plain fallback
-        return value
+        raise ValueError("Unsupported or plaintext TOTP secret rejected")
     key = _get_aes_key()
-    if key is None:
-        raise ValueError("TOTP_ENCRYPTION_KEY is required to decrypt stored TOTP secrets")
     raw = base64.urlsafe_b64decode(value[3:].encode("utf-8"))
     nonce, ct = raw[:12], raw[12:]
     aes = AESGCM(key)
