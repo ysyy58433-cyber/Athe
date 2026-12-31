@@ -10,7 +10,8 @@ export function Alert({kind='info', children}:{kind?:'info'|'error'|'ok'; childr
 }
 export function Field(props: React.InputHTMLAttributes<HTMLInputElement> & {label:string}) {
   const {label, ...rest} = props;
-  return <div><label htmlFor={props.id || props.name}>{label}</label><input {...rest} id={props.id || props.name} /></div>;
+  const id = props.id || props.name || `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return <div><label htmlFor={id}>{label}</label><input {...rest} id={id} name={props.name || id} /></div>;
 }
 export function Button(props: React.ButtonHTMLAttributes<HTMLButtonElement> & {variant?:'primary'|'secondary'|'danger'}) {
   const {variant='primary', className='', ...rest} = props;
@@ -36,6 +37,7 @@ export function AppShell({title, subtitle, children}:{title:string; subtitle?:st
           <Link href="/dashboard/mfa">Multi-factor auth</Link>
           <Link href="/dashboard/sessions">Active sessions</Link>
           <Link href="/dashboard/activity">Security activity</Link>
+          <Link href="/dashboard/recovery">Account recovery</Link>
           {isAdmin && <><div className="group">Administration</div>
             <Link href="/admin">Admin overview</Link>
             <Link href="/admin/users">Users</Link>

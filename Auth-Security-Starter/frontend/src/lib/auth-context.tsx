@@ -1,6 +1,6 @@
 'use client';
 import React, {createContext, useContext, useEffect, useMemo, useState} from 'react';
-import {AuthApi, type User} from './api';
+import {AuthApi, setAuthCallbacks, type User} from './api';
 
 type Ctx = {
   user: User | null;
@@ -22,6 +22,10 @@ export function AuthProvider({children}:{children:React.ReactNode}) {
   const [error, setError] = useState<string|null>(null);
 
   useEffect(() => {
+    setAuthCallbacks(
+      (t) => { sessionStorage.setItem(TOKEN_KEY, t); setToken(t); },
+      () => { sessionStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null); },
+    );
     const t = typeof window !== 'undefined' ? sessionStorage.getItem(TOKEN_KEY) : null;
     if (t) setToken(t);
     (async () => {

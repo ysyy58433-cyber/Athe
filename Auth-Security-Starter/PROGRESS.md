@@ -45,6 +45,13 @@
 - Added `frontend/tests/api.test.ts` (5 Vitest cases: auth headers, CSRF cookie, error handling, full endpoint contract mapping) and `backend/tests/test_frontend_contract.py` (OpenAPI contract + end-to-end frontend workflow coverage).
 - Extended `GET /api/v1/admin/stats` with `locked_users`, `mfa_enabled_users`, and `recent_security_events` for the admin dashboard.
 
+## Phase 4 — Frontend and Backend Integration (done)
+- Added single-flight automatic access-token refresh on `401` in `frontend/src/lib/api.ts` (`setAuthCallbacks`, `refreshAccessToken`), wired to `auth-context.tsx` for `sessionStorage` token updates and expiry cleanup.
+- Fixed accessible label/name generation in `Field` (`frontend/src/components/ui.tsx`) and added `/dashboard/recovery` sidebar + `/recovery` login links.
+- Added real-provider E2E harness (`scripts/smtp_capture.py`, `scripts/run_integration_e2e.py`) using ephemeral Docker Postgres/Redis, Alembic migrations, admin bootstrap, local SMTP capture (`8025`/`8026`), uvicorn, production frontend build, and Playwright Chromium.
+- Added `frontend/playwright.config.ts` and `frontend/tests/e2e/integration.spec.ts` (6 serial tests / 18 Phase 4 workflows): registration + SMTP email verification + unverified login block, login/credentials/auto-refresh/logout, SMTP forgot/reset password, TOTP 2FA enrollment/login + one-time recovery code, active/revoked sessions + protected route + admin denial, admin role creation/assignment/permission enforcement + audit/system/session views.
+- E2E run isolation: clean Postgres DB, `FLUSHALL` Redis, per-run `E2E_RUN`, and raised test-only login/register/MFA/reset/verification rate limits while still using real Redis-backed rate limiting.
+
 ## OAuth decision
 - Bayan has no real Google OAuth/OIDC integration; no provider credentials or tested callback exist.
 - Per Phase 2 Section F, Google/OIDC login is **not implemented and not claimed**. `GET /api/v1/config` reports `oauth_providers: []` until a real, tested integration is added.
@@ -58,8 +65,8 @@
 - `npm test` (frontend Vitest): 5 passed; `npx tsc --noEmit`: PASS; `npm run build`: PASS (21 routes).
 - Live integration smoke: backend + frontend servers launched, 19/19 pages HTTP 200, CORS preflight allowed for `http://localhost:3000`.
 - `docker build -f frontend/Dockerfile`: PASS.
+- Phase 4 E2E: `python3 scripts/run_integration_e2e.py` — 6 passed (32.5s), covering all 18 required frontend-to-backend workflows against real Postgres, Redis, and SMTP capture.
 
 ## Remaining work
-- Integrate and verify end-to-end browser flows (Phase 4).
 - Add docs, scripts, changelog/license, final delivery report, and zip package (Phases 5–11).
 - Run final security hardening, clean-install, and E2E verification.

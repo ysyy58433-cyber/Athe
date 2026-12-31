@@ -44,6 +44,8 @@ export default function LoginPage() {
         <Link href="/register">Create account</Link>
         <span className="muted">·</span>
         <Link href="/resend-verification">Resend verification</Link>
+        <span className="muted">·</span>
+        <Link href="/recovery">Account recovery</Link>
       </div>
     </AuthShell>
   );

@@ -1,6 +1,16 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000/api/v1';
+export const CSRF_COOKIE_NAME = process.env.NEXT_PUBLIC_CSRF_COOKIE_NAME || 'ass_csrf';
 
-type Opts = RequestInit & { token?: string | null; csrf?: boolean };
+type Opts = RequestInit & { token?: string | null; csrf?: boolean; skipRefresh?: boolean };
+
+let tokenRefreshHandler: ((token: string) => void) | null = null;
+let authExpiredHandler: (() => void) | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+
+export function setAuthCallbacks(onRefresh: (token: string) => void, onExpired: () => void): void {
+  tokenRefreshHandler = onRefresh;
+  authExpiredHandler = onExpired;
+}
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -8,12 +18,31 @@ function getCookie(name: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const r = await api<{ access_token: string }>('/auth/refresh', { method: 'POST', csrf: true, skipRefresh: true });
+        tokenRefreshHandler?.(r.access_token);
+        return r.access_token;
+      } catch {
+        authExpiredHandler?.();
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+async function request<T>(path: string, opts: Opts = {}, overrideToken?: string | null): Promise<T> {
   const headers = new Headers(opts.headers || {});
   if (!headers.has('Content-Type') && opts.body && !(opts.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  if (opts.token) headers.set('Authorization', `Bearer ${opts.token}`);
+  const bearer = overrideToken !== undefined ? overrideToken : opts.token;
+  if (bearer) headers.set('Authorization', `Bearer ${bearer}`);
   if (opts.csrf) {
-    const csrf = getCookie('ass_csrf');
+    const csrf = getCookie(CSRF_COOKIE_NAME);
     if (csrf) headers.set('X-CSRF-Token', csrf);
   }
   const res = await fetch(`${API_BASE}${path}`, { ...opts, headers, credentials: 'include' });
@@ -28,6 +57,17 @@ export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
     throw err;
   }
   return data as T;
+}
+
+export async function api<T>(path: string, opts: Opts = {}): Promise<T> {
+  try {
+    return await request<T>(path, opts);
+  } catch (err: any) {
+    if (err.status !== 401 || !opts.token || opts.skipRefresh || path.startsWith('/auth/refresh')) throw err;
+    const next = await refreshAccessToken();
+    if (!next) throw err;
+    return request<T>(path, opts, next);
+  }
 }
 
 export type User = {
