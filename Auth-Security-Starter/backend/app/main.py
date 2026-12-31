@@ -71,11 +71,50 @@ async def security_headers_and_body_limit(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > max_bytes:
         return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-    if not content_length and request.method in {"POST", "PUT", "PATCH"}:
-        body = await request.body()
-        if len(body) > max_bytes:
-            return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+
+    if request.method in {"POST", "PUT", "PATCH"}:
+        received = 0
+        body_chunks: list[bytes] = []
+        more_body = True
+        while more_body:
+            message = await request.receive()
+            if message["type"] == "http.disconnect":
+                return JSONResponse(status_code=400, content={"detail": "Client disconnected"})
+            if message["type"] != "http.request":
+                async def passthrough_receive():
+                    return message
+
+                request._receive = passthrough_receive
+                response = await call_next(request)
+                return _apply_security_headers(request, response, settings)
+
+            chunk = message.get("body", b"")
+            received += len(chunk)
+            if received > max_bytes:
+                return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+            body_chunks.append(chunk)
+            more_body = bool(message.get("more_body", False))
+
+        body = b"".join(body_chunks)
+        body_sent = False
+
+        async def replay_receive():
+            nonlocal body_sent
+            if body_sent:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            body_sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        request._receive = replay_receive
+        # Keep Starlette Request cache consistent for downstream consumers.
+        request._body = body  # type: ignore[attr-defined]
+        request._stream_consumed = False  # type: ignore[attr-defined]
+
     response = await call_next(request)
+    return _apply_security_headers(request, response, settings)
+
+
+def _apply_security_headers(request: Request, response, settings):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"

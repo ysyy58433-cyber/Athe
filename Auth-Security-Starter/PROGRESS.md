@@ -76,3 +76,10 @@
 - Confirmed no TODO/FIXME markers in product source (`backend/app`, `frontend/src`) and no Bayan runtime dependencies/imports in product code; historical Bayan references remain only in audit/licensing/provenance docs.
 - Verified separation-of-concerns layout remains intact (API routers, core security/config, services, models/schemas, frontend API/auth/context/UI layers) with no dead product routes/buttons added.
 - Re-ran verification after refactor: `python3 -m compileall` (backend/tests/scripts) PASS; backend `pytest -q` PASS (16 passed, 1 third-party httpx deprecation warning from Starlette TestClient); frontend `vitest --run` PASS (5 passed).
+
+## Release verification (branch: release-verification-1.0.0, 2026-12-31) (done)
+- Fixed request-body limit middleware to enforce a streaming byte cap during receive (`backend/app/main.py`): reads `http.request` chunks, rejects with 413 as soon as received bytes exceed `MAX_REQUEST_BODY_BYTES`, handles disconnect/unknown messages safely, then replays accepted body for downstream parsing (no unlimited pre-buffer).
+- Added backend regression tests `backend/tests/test_body_limit.py`: oversized Content-Length, normal within-limit request passes through, oversized without Content-Length, chunked/streamed oversized request, streamed within-limit request passes through.
+- Verification (actual): backend pytest `21 passed, 1 warning` (StarletteDeprecationWarning from TestClient/httpx dependency); frontend `vitest --run` `5 passed`; `npx tsc --noEmit` pass; `npm run build` pass; Playwright E2E (`E2E_VENV=/tmp/ass-venv python3 scripts/run_integration_e2e.py`) `6 passed (22.4s)` against real Docker Postgres/Redis, Alembic clean DB, SMTP capture, backend, production frontend.
+- Reviewed Docker/production config: compose includes healthchecks/non-root images, but ships dev-default env values (placeholder secrets, `EMAIL_MODE=console`, insecure cookie) — production deployment must override with strong secrets/secure settings per `.env.example` and docs.
+- No penetration test performed; no commercial licensing clearance claimed.
