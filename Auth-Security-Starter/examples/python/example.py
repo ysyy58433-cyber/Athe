@@ -20,7 +20,8 @@ def main() -> None:
         "email": "demo@example.com",
         "password": "StrongPass123!",
         "full_name": "Demo User",
-        **({"tenant_id": TENANT_ID} if TENANT_ID else {}),
+        # TENANT_MODE=enabled: include tenant_name to create a tenant on first registration
+        # "tenant_name": "Acme",
     })
     print("register", r.status_code, r.json())
 
