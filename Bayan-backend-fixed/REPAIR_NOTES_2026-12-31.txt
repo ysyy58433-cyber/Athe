@@ -1,0 +1,35 @@
+BAYAN REPAIR NOTES — 2026-12-31
+
+This is a repaired working copy. The original archives are preserved separately and were not modified.
+
+FRONTEND CHANGES
+- lib/types/api.ts: refresh_token is optional/null because cookie mode omits it.
+- lib/api/reading-progress.ts: single-record GET/PUT now use the requested book ID as a compatibility fallback and reject an unidentifiable record rather than producing "undefined".
+- lib/api/contracts.ts: reading progress, auth refresh cookie and chat context contracts updated to match backend behaviour.
+- Tests added/updated for reading progress mapping and request/response shape.
+
+BACKEND CHANGES
+- config/settings.py + .env.example: AUTH_REFRESH_COOKIE_MODE defaults to true; set false only when frontend NEXT_PUBLIC_AUTH_REFRESH_COOKIE=false.
+- presentation/api/auth_response.py + auth_router.py + auth_schema.py: cookie mode omits refresh_token from JSON on password, Telegram, Google, refresh, TOTP and OTP login responses; explicit legacy mode can still return it.
+- ChatSendIn.system_prompt is bounded to 4,000 characters and mapped to user_context. The value is appended at user-message priority as untrusted context; it cannot override the server-owned system prompt.
+- Reading progress returns book_id and persists total_pages end-to-end (entity, use cases, SQLAlchemy model/repository, API response, and migration 0057).
+- neon_database.sql updated for fresh schema creation.
+- Regression tests added/updated.
+
+DEPLOYMENT ORDER
+1. Back up the database.
+2. Ensure frontend and backend transport modes match:
+   - Cookie mode (recommended/default): NEXT_PUBLIC_AUTH_REFRESH_COOKIE=true (or unset) and AUTH_REFRESH_COOKIE_MODE=true (or unset).
+   - Legacy mode only if needed: NEXT_PUBLIC_AUTH_REFRESH_COOKIE=false AND AUTH_REFRESH_COOKIE_MODE=false.
+3. Deploy backend and run `alembic upgrade head` before relying on total_pages (migration 0057 adds the nullable column).
+4. Deploy frontend.
+5. Verify login, refresh, logout, 2FA/OTP, chat context, and reading progress in staging.
+6. Regenerate OpenAPI with the full backend dependency set and update handoff copies. This could not be done in this environment because redis/aiogram dependencies were unavailable; do not treat the old OpenAPI files as freshly generated.
+
+VALIDATION
+- Backend compileall: passed.
+- 22 targeted backend tests: passed. Router tests were run with an in-memory Redis module stub because the redis package was unavailable; no live Redis was used.
+- Changed TypeScript files passed TypeScript transpile syntax checks.
+- Full frontend typecheck/build/Vitest were not completed because node_modules and project dependencies were unavailable.
+- Full backend suite and OpenAPI generation were not completed because the environment lacked asgi_lifespan, redis, and aiogram dependencies.
+- No production database, Redis, R2, Stripe or external service was contacted.
