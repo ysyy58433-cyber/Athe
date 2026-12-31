@@ -71,8 +71,8 @@ def revoke_session(session_id: str, request: Request, db: Session = Depends(get_
 
 
 @router.post("/2fa/setup", response_model=TwoFactorSetupOut)
-def setup_2fa(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_verified_user)):
-    return auth_service.setup_2fa(db, user=current_user)
+def setup_2fa(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_active_verified_user)):
+    return auth_service.setup_2fa(db, user=current_user, request=request)
 
 
 @router.post("/2fa/confirm", response_model=RecoveryCodesOut)

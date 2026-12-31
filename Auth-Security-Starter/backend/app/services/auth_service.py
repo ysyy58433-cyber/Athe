@@ -614,7 +614,9 @@ def change_password(db: Session, *, user: User, current_password: str, new_passw
     return {"message": "Password changed. Please log in again."}
 
 
-def setup_2fa(db: Session, *, user: User) -> dict:
+def setup_2fa(db: Session, *, user: User, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="2fa_setup", limit=settings.mfa_rate_limit_per_minute)
     if user.totp_enabled:
         raise HTTPException(status_code=400, detail="2FA is already enabled")
     setup = generate_totp_setup(account_name=user.email)
@@ -622,6 +624,7 @@ def setup_2fa(db: Session, *, user: User) -> dict:
     user.totp_confirmed_at = None
     user.updated_at = utcnow()
     db.add(user)
+    audit(db, action="auth.2fa_setup_started", tenant_id=user.tenant_id, actor_user_id=user.id, target_user_id=user.id, request=request)
     db.commit()
     import qrcode
     from qrcode.image.svg import SvgPathImage
@@ -634,6 +637,8 @@ def setup_2fa(db: Session, *, user: User) -> dict:
 
 
 def confirm_2fa(db: Session, *, user: User, code: str, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="2fa_confirm", limit=settings.mfa_rate_limit_per_minute)
     if not user.totp_secret_encrypted:
         raise HTTPException(status_code=400, detail="2FA setup not started")
     try:
@@ -657,6 +662,8 @@ def confirm_2fa(db: Session, *, user: User, code: str, request: Request) -> dict
 
 
 def disable_2fa(db: Session, *, user: User, password: str, code: str | None, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="2fa_disable", limit=settings.mfa_rate_limit_per_minute)
     if not user.password_hash or not verify_password(user.password_hash, password):
         raise HTTPException(status_code=400, detail="Invalid password")
     if user.totp_enabled:
@@ -688,6 +695,8 @@ def disable_2fa(db: Session, *, user: User, password: str, code: str | None, req
 
 
 def regenerate_recovery_codes(db: Session, *, user: User, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="2fa_recovery_regen", limit=settings.mfa_rate_limit_per_minute)
     if not user.totp_enabled:
         raise HTTPException(status_code=400, detail="2FA is not enabled")
     for r in db.scalars(select(RecoveryCode).where(RecoveryCode.user_id == user.id)).all():
