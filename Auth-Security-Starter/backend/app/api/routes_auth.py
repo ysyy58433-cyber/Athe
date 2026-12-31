@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.deps import get_current_active_verified_user, get_current_user, get_db
 from app.models.auth import User
 from app.schemas.auth import (
+    ChangePasswordIn,
     ForgotPasswordIn,
     LoginIn,
     MessageOut,
@@ -16,20 +17,17 @@ from app.schemas.auth import (
     ResendVerificationIn,
     ResetPasswordIn,
     TokenOut,
-    TwoFactorConfirmIn,
     TwoFactorLoginIn,
     VerifyEmailIn,
-    ChangePasswordIn,
 )
 from app.services import auth_service
-from app.services.rbac_service import get_user_permissions, get_user_roles
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=RegisterOut)
-def register(payload: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    return auth_service.register_user(db, payload=payload, request=request, response=response)
+def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    return auth_service.register_user(db, payload=payload, request=request)
 
 
 @router.post("/verify-email", response_model=MessageOut)
@@ -89,6 +87,5 @@ def change_password(payload: ChangePasswordIn, request: Request, db: Session = D
 
 @router.get("/csrf")
 def csrf(request: Request):
-    # helpful for SPA to know cookie name; actual token is cookie set on login/refresh
     settings = get_settings()
     return {"csrf_cookie_name": settings.csrf_cookie_name, "header_name": "X-CSRF-Token"}

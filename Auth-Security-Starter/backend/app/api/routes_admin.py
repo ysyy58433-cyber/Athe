@@ -14,6 +14,7 @@ from app.schemas.auth import MessageOut
 from app.services.audit_service import audit
 from app.services.auth_service import serialize_user
 from app.services.rbac_service import ensure_default_rbac
+from app.services.tenant_service import slugify
 from app.services.token_service import revoke_all_user_sessions, revoke_session
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -36,12 +37,6 @@ def _scoped_where(actor: User, model, tenant_id: str | None = None):
     if scoped is None:
         return True
     return model.tenant_id == scoped
-
-
-def _slugify(name: str) -> str:
-    import re
-    s = re.sub(r"[^a-zA-Z0-9]+", "-", name.strip().lower()).strip("-")
-    return s or "organization"
 
 
 @router.get("/stats")
@@ -422,9 +417,8 @@ def list_audit_logs(
                 "metadata_json": r.metadata_json,
             }
             for r in rows
-        ]
+        ],
     }
-
 
 
 def _serialize_tenant(db: Session, t: Tenant) -> dict:
@@ -465,7 +459,7 @@ def create_tenant(
 ):
     if not actor.is_superadmin:
         raise HTTPException(status_code=403, detail="Superadmin required to create tenants")
-    slug_base = _slugify(payload.slug or payload.name)
+    slug_base = slugify(payload.slug or payload.name)
     slug = slug_base
     i = 1
     while db.scalar(select(Tenant).where(Tenant.slug == slug)) is not None:
@@ -517,4 +511,3 @@ def update_tenant(
     audit(db, action="admin.tenant_updated", tenant_id=tenant.id, actor_user_id=actor.id, request=request, metadata={"tenant_id": tenant.id})
     db.commit()
     return {"message": "Tenant updated"}
-

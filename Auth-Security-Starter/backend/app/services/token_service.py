@@ -52,7 +52,6 @@ def rotate_session_refresh_token(db: Session, *, session: SessionModel, presente
     settings = get_settings()
     now = utcnow()
     presented_hash = hash_token(presented_refresh_token)
-    # store previous hash for reuse detection grace? no: detect reuse if presented matches previous hash
     if session.previous_refresh_token_hash and presented_hash == session.previous_refresh_token_hash:
         session.revoked_at = now
         session.revoked_reason = "refresh_token_reuse_detected"

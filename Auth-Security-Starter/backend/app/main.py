@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -7,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.api.routes_admin import router as admin_router
 from app.api.routes_auth import router as auth_router
@@ -19,6 +20,8 @@ from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models import Tenant
 from app.services.rbac_service import ensure_default_rbac
+
+logger = logging.getLogger("athe.app")
 
 
 @asynccontextmanager
@@ -111,9 +114,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    import logging
-
-    logging.getLogger("athe.app").exception("Unhandled error on %s %s", request.method, request.url.path)
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
@@ -124,9 +125,6 @@ def health():
 
 @app.get("/health/ready")
 def health_ready():
-    from sqlalchemy import text
-    from app.db.session import SessionLocal
-
     db = SessionLocal()
     try:
         db.execute(text("SELECT 1"))

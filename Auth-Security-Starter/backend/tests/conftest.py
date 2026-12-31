@@ -23,6 +23,8 @@ from app.db import session as db_session
 from app.db.session import get_db
 from app.main import app
 from app.services import auth_service
+from app.services import password_service
+from app.services.tenant_service import get_or_create_default_tenant
 
 
 class CapturingEmailService:
@@ -44,12 +46,12 @@ class CapturingEmailService:
 @pytest.fixture
 def mail() -> CapturingEmailService:
     service = CapturingEmailService()
-    original = auth_service.email_service
-    auth_service.email_service = service
+    original = password_service.email_service
+    password_service.email_service = service
     try:
         yield service
     finally:
-        auth_service.email_service = original
+        password_service.email_service = original
 
 
 @pytest.fixture
@@ -79,7 +81,7 @@ def client(tmp_path, mail: CapturingEmailService) -> Iterator[TestClient]:
     db_session.SessionLocal = TestingSessionLocal
     db = TestingSessionLocal()
     try:
-        auth_service.get_or_create_default_tenant(db)
+        get_or_create_default_tenant(db)
         db.commit()
     finally:
         db.close()

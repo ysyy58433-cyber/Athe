@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.security import decode_token, hash_token, utcnow
+from app.core.security import constant_time_compare, decode_token, hash_token, utcnow
 from app.db.session import get_db
 from app.models.auth import Permission, Role, RolePermission, Session as SessionModel, User, UserRole
 
@@ -83,14 +83,8 @@ def validate_csrf_and_origin(request: Request) -> None:
     settings = get_settings()
     cookie = request.cookies.get(settings.csrf_cookie_name)
     header = request.headers.get("x-csrf-token")
-    if not cookie or not header or not hmac_compare(cookie, header):
+    if not cookie or not header or not constant_time_compare(cookie, header):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
     origin = request.headers.get("origin")
     if origin and origin.rstrip("/") not in settings.cors_origins_list:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Untrusted origin")
-
-
-def hmac_compare(a: str, b: str) -> bool:
-    from hmac import compare_digest
-
-    return compare_digest(a.encode("utf-8"), b.encode("utf-8"))
