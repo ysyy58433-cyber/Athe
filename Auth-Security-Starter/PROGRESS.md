@@ -70,3 +70,9 @@
 ## Remaining work
 - Add docs, scripts, changelog/license, final delivery report, and zip package (Phases 5–11).
 - Run final security hardening, clean-install, and E2E verification.
+
+## Phase 11 — Code Quality and Refactoring (done)
+- Fixed backend request-body limit middleware (`backend/app/main.py`): replaced broken stream-consume logic with safe `request.body()` size enforcement for POST/PUT/PATCH requests with missing `Content-Length`; preserved 413 response behavior.
+- Confirmed no TODO/FIXME markers in product source (`backend/app`, `frontend/src`) and no Bayan runtime dependencies/imports in product code; historical Bayan references remain only in audit/licensing/provenance docs.
+- Verified separation-of-concerns layout remains intact (API routers, core security/config, services, models/schemas, frontend API/auth/context/UI layers) with no dead product routes/buttons added.
+- Re-ran verification after refactor: `python3 -m compileall` (backend/tests/scripts) PASS; backend `pytest -q` PASS (16 passed, 1 third-party httpx deprecation warning from Starlette TestClient); frontend `vitest --run` PASS (5 passed).

@@ -71,36 +71,21 @@ async def security_headers_and_body_limit(request: Request, call_next):
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > max_bytes:
         return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-    if not content_length:
-        total = 0
-        chunks: list[bytes] = []
-
-        async def limited_receive():
-            nonlocal total
-            message = await request._receive()
-            if message["type"] == "http.request":
-                body = message.get("body", b"")
-                total += len(body)
-                if total > max_bytes:
-                    raise ValueError("body too large")
-                chunks.append(message)
-            return message
-
-        request._receive = limited_receive
-        try:
-            response = await call_next(request)
-        except ValueError:
+    if not content_length and request.method in {"POST", "PUT", "PATCH"}:
+        body = await request.body()
+        if len(body) > max_bytes:
             return JSONResponse(status_code=413, content={"detail": "Request body too large"})
-    else:
-        response = await call_next(request)
+    response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     response.headers["Cache-Control"] = "no-store"
     if settings.refresh_token_cookie_secure:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    path = request.url.path
+    if path not in {"/docs", "/openapi.json", "/redoc"}:
+        response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
     return response
 
 
