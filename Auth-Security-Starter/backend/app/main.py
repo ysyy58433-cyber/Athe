@@ -122,6 +122,19 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/health/ready")
+def health_ready():
+    from sqlalchemy import text
+    from app.db.session import SessionLocal
+
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+    finally:
+        db.close()
+    return {"status": "ready"}
+
+
 prefix = settings.api_v1_prefix
 app.include_router(auth_router, prefix=prefix)
 app.include_router(security_router, prefix=prefix)
