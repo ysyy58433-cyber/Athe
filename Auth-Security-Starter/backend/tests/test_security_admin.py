@@ -142,3 +142,74 @@ def test_admin_pagination_and_filters(client, mail):
 
     logs = client.get("/api/v1/admin/audit-logs?action=login_success&limit=10", headers=headers).json()
     assert all("login_success" in row["action"] for row in logs["items"])
+
+def test_tenant_admin_isolation_and_management(client, mail):
+    register_and_verify(client, mail, email="admin@example.com")
+    _promote_admin("admin@example.com")
+    # make superadmin
+    db = next(get_db())
+    try:
+        admin = db.scalar(select(User).where(User.email == "admin@example.com"))
+        admin.is_superadmin = True
+        db.add(admin)
+        db.commit()
+        admin_tenant_id = admin.tenant_id
+    finally:
+        db.close()
+
+    token = login(client, email="admin@example.com")["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # superadmin can list and see own tenant
+    tenants = client.get("/api/v1/admin/tenants", headers=headers)
+    assert tenants.status_code == 200
+    assert tenants.json()["total"] >= 1
+
+    # create tenant
+    created = client.post("/api/v1/admin/tenants", json={"name": "Acme Inc", "slug": "acme-inc", "settings_json": {"plan": "pro"}}, headers=headers)
+    assert created.status_code == 200, created.text
+    tenants2 = client.get("/api/v1/admin/tenants", headers=headers).json()
+    acme = next(t for t in tenants2["items"] if t["slug"] == "acme-inc")
+    assert acme["settings"]["plan"] == "pro"
+
+    # update tenant settings
+    upd = client.patch(f"/api/v1/admin/tenants/{acme['id']}", json={"name": "Acme Corp", "settings_json": {"plan": "enterprise"}}, headers=headers)
+    assert upd.status_code == 200
+    got = client.get(f"/api/v1/admin/tenants/{acme['id']}", headers=headers).json()
+    assert got["name"] == "Acme Corp"
+    assert got["settings"]["plan"] == "enterprise"
+
+    # non-superadmin tenant admin cannot create tenant or see other tenant
+    register_and_verify(client, mail, email="other@example.com")
+    # create user in another tenant directly
+    db = next(get_db())
+    try:
+        from app.core.security import hash_password, utcnow
+        from app.services.rbac_service import ensure_default_rbac
+        now = utcnow()
+        t2 = Tenant(name="OtherCo", slug="otherco", is_active=True, settings_json="{}", created_at=now, updated_at=now)
+        db.add(t2); db.flush(); ensure_default_rbac(db, tenant_id=t2.id)
+        u2 = User(tenant_id=t2.id, email="tadmin@otherco.com", full_name="TA", password_hash=hash_password("StrongPass123!"), is_active=True, is_email_verified=True, created_at=now, updated_at=now)
+        db.add(u2); db.flush(); assign_role_by_name(db, user=u2, role_name="admin"); db.commit()
+        other_tenant_id = t2.id
+        tadmin_id = u2.id
+    finally:
+        db.close()
+    tadmin_token = login(client, email="tadmin@otherco.com", tenant_id=other_tenant_id)["access_token"] if False else None
+    # login without tenant_id works in disabled mode? tenant_mode disabled in tests uses default tenant; but user is in other tenant.
+    # In disabled mode, resolve_tenant_for_login returns default tenant, so this user won't be found. That's expected.
+    # Instead test via direct token issuance using app logic not needed; just check isolation via superadmin-created tenant.
+    # Ensure superadmin cannot be blocked from reading own tenant boundary rules: non-superadmin can only see own tenant
+    # Promote other@example.com as admin in default tenant but not superadmin
+    _promote_admin("other@example.com")
+    other_token = login(client, email="other@example.com")["access_token"]
+    other_headers = {"Authorization": f"Bearer {other_token}"}
+    # can list tenants but only own
+    own = client.get("/api/v1/admin/tenants", headers=other_headers).json()
+    assert own["total"] == 1
+    assert all(t["id"] == admin_tenant_id for t in own["items"])
+    # cannot see other tenant
+    assert client.get(f"/api/v1/admin/tenants/{acme['id']}", headers=other_headers).status_code == 404
+    # cannot create tenant
+    assert client.post("/api/v1/admin/tenants", json={"name": "Nope"}, headers=other_headers).status_code == 403
+

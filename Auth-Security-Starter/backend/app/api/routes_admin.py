@@ -1,16 +1,19 @@
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_db, require_permissions
 from app.core.security import utcnow
-from app.models.auth import AuditLog, Permission, Role, RolePermission, Session as SessionModel, User, UserRole
-from app.schemas.admin import AssignRoleIn, RoleCreateIn, RoleUpdateIn, UserStatusIn
+from app.models.auth import AuditLog, Permission, Role, RolePermission, Session as SessionModel, Tenant, User, UserRole
+from app.schemas.admin import AssignRoleIn, RoleCreateIn, RoleUpdateIn, TenantCreateIn, TenantUpdateIn, UserStatusIn
 from app.schemas.auth import MessageOut
 from app.services.audit_service import audit
 from app.services.auth_service import serialize_user
+from app.services.rbac_service import ensure_default_rbac
 from app.services.token_service import revoke_all_user_sessions, revoke_session
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -33,6 +36,12 @@ def _scoped_where(actor: User, model, tenant_id: str | None = None):
     if scoped is None:
         return True
     return model.tenant_id == scoped
+
+
+def _slugify(name: str) -> str:
+    import re
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", name.strip().lower()).strip("-")
+    return s or "organization"
 
 
 @router.get("/stats")
@@ -415,3 +424,97 @@ def list_audit_logs(
             for r in rows
         ]
     }
+
+
+
+def _serialize_tenant(db: Session, t: Tenant) -> dict:
+    users = db.scalar(select(func.count()).select_from(User).where(User.tenant_id == t.id)) or 0
+    roles = db.scalar(select(func.count()).select_from(Role).where(Role.tenant_id == t.id)) or 0
+    try:
+        settings = json.loads(t.settings_json or "{}")
+    except Exception:
+        settings = {}
+    return {"id": t.id, "name": t.name, "slug": t.slug, "is_active": t.is_active, "settings": settings, "users_count": int(users), "roles_count": int(roles), "created_at": t.created_at, "updated_at": t.updated_at}
+
+
+@router.get("/tenants")
+def list_tenants(
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permissions("users:read")),
+):
+    limit = min(max(limit, 1), 200)
+    offset = max(offset, 0)
+    if actor.is_superadmin:
+        q = select(Tenant)
+        total = db.scalar(select(func.count()).select_from(Tenant)) or 0
+    else:
+        q = select(Tenant).where(Tenant.id == actor.tenant_id)
+        total = 1
+    rows = db.scalars(q.order_by(Tenant.created_at.desc()).limit(limit).offset(offset)).all()
+    return {"total": int(total), "limit": limit, "offset": offset, "items": [_serialize_tenant(db, t) for t in rows]}
+
+
+@router.post("/tenants", response_model=MessageOut)
+def create_tenant(
+    payload: TenantCreateIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permissions("roles:write")),
+):
+    if not actor.is_superadmin:
+        raise HTTPException(status_code=403, detail="Superadmin required to create tenants")
+    slug_base = _slugify(payload.slug or payload.name)
+    slug = slug_base
+    i = 1
+    while db.scalar(select(Tenant).where(Tenant.slug == slug)) is not None:
+        i += 1
+        slug = f"{slug_base}-{i}"
+    now = utcnow()
+    tenant = Tenant(name=payload.name.strip(), slug=slug, is_active=True, settings_json=json.dumps(payload.settings_json or {}), created_at=now, updated_at=now)
+    db.add(tenant)
+    db.flush()
+    ensure_default_rbac(db, tenant_id=tenant.id)
+    audit(db, action="admin.tenant_created", tenant_id=tenant.id, actor_user_id=actor.id, request=request, metadata={"name": tenant.name, "slug": tenant.slug})
+    db.commit()
+    return {"message": "Tenant created"}
+
+
+@router.get("/tenants/{tenant_id}")
+def get_tenant(
+    tenant_id: str,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permissions("users:read")),
+):
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant or not _allows_tenant(actor, tenant.id):
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return _serialize_tenant(db, tenant)
+
+
+@router.patch("/tenants/{tenant_id}", response_model=MessageOut)
+def update_tenant(
+    tenant_id: str,
+    payload: TenantUpdateIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_permissions("roles:write")),
+):
+    tenant = db.get(Tenant, tenant_id)
+    if not tenant or not _allows_tenant(actor, tenant.id):
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    if payload.name is not None:
+        tenant.name = payload.name.strip()
+    if payload.is_active is not None:
+        if not actor.is_superadmin:
+            raise HTTPException(status_code=403, detail="Superadmin required to change tenant active state")
+        tenant.is_active = payload.is_active
+    if payload.settings_json is not None:
+        tenant.settings_json = json.dumps(payload.settings_json)
+    tenant.updated_at = utcnow()
+    db.add(tenant)
+    audit(db, action="admin.tenant_updated", tenant_id=tenant.id, actor_user_id=actor.id, request=request, metadata={"tenant_id": tenant.id})
+    db.commit()
+    return {"message": "Tenant updated"}
+

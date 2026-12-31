@@ -69,7 +69,7 @@ def get_or_create_default_tenant(db: Session, *, name: str | None = None) -> Ten
     if tenant:
         return tenant
     now = utcnow()
-    tenant = Tenant(name=name or "Default Tenant", slug="default", is_active=True, created_at=now, updated_at=now)
+    tenant = Tenant(name=name or "Default Tenant", slug="default", is_active=True, settings_json="{}", created_at=now, updated_at=now)
     db.add(tenant)
     db.flush()
     ensure_default_rbac(db, tenant_id=tenant.id)
@@ -88,7 +88,7 @@ def resolve_tenant_for_registration(db: Session, payload: RegisterIn) -> Tenant:
         i += 1
         slug = f"{slug_base}-{i}"
     now = utcnow()
-    tenant = Tenant(name=name, slug=slug, is_active=True, created_at=now, updated_at=now)
+    tenant = Tenant(name=name, slug=slug, is_active=True, settings_json="{}", created_at=now, updated_at=now)
     db.add(tenant)
     db.flush()
     ensure_default_rbac(db, tenant_id=tenant.id)

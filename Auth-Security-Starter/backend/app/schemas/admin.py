@@ -24,6 +24,18 @@ class AssignRoleIn(BaseModel):
     role_id: str
 
 
+class TenantCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    slug: str | None = Field(default=None, max_length=100)
+    settings_json: dict | None = None
+
+
+class TenantUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    is_active: bool | None = None
+    settings_json: dict | None = None
+
+
 class SessionOut(BaseModel):
     id: str
     created_at: datetime
