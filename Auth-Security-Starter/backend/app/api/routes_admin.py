@@ -50,11 +50,20 @@ def stats(
     ) or 0
     role_cond = _scoped_where(actor, Role, tenant_id)
     roles_count = db.scalar(select(func.count()).select_from(Role).where(role_cond)) or 0
+    locked_users = db.scalar(select(func.count()).select_from(User).where(cond, User.locked_until.is_not(None), User.locked_until > utcnow())) or 0
+    mfa_enabled_users = db.scalar(select(func.count()).select_from(User).where(cond, User.totp_enabled.is_(True))) or 0
+    recent_events = db.scalars(select(AuditLog).where(_scoped_where(actor, AuditLog, tenant_id)).order_by(AuditLog.created_at.desc()).limit(10)).all()
     return {
         "total_users": int(total_users),
         "verified_users": int(verified_users),
         "active_sessions": int(active_sessions),
         "roles_count": int(roles_count),
+        "locked_users": int(locked_users),
+        "mfa_enabled_users": int(mfa_enabled_users),
+        "recent_security_events": [
+            {"id": r.id, "action": r.action, "created_at": r.created_at, "actor_user_id": r.actor_user_id, "ip_address": r.ip_address}
+            for r in recent_events
+        ],
     }
 
 
