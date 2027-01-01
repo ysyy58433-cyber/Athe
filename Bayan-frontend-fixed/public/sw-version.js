@@ -1,1 +1,0 @@
-self.CACHE_VERSION = 'bayan-2026-11-26-122947a'
