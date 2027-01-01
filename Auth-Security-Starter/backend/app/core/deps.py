@@ -64,6 +64,8 @@ def require_permissions(*codes: str):
             .where(
                 UserRole.user_id == current_user.id,
                 UserRole.tenant_id == current_user.tenant_id,
+                RolePermission.tenant_id == current_user.tenant_id,
+                Permission.tenant_id == current_user.tenant_id,
             )
         )
         owned = set(db.scalars(stmt).all())

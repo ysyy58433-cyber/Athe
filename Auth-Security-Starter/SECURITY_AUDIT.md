@@ -1,16 +1,17 @@
 # Security Audit (Phase 5)
 
-Date: 2026-12-31
-Scope: `Auth-Security-Starter/` backend (`FastAPI`), frontend (`Next.js`), auth/session/RBAC/MFA flows, config, Docker, dependencies.
-Method: static code review + targeted dynamic verification (pytest) + automated scans (`bandit`, `pip-audit`, `npm audit --omit=dev`).
-Status: **No critical/high code defects left unresolved in reviewed scope.** Residual risks documented.
+Date: 2027-01-01 (commercialization Phase 5 verification; prior review 2026-12-31)
+Scope: `Auth-Security-Starter/` backend (`FastAPI`), frontend (`Next.js`), auth/session/RBAC/MFA flows, config, Docker exposure, dependencies.
+Method: static code review + targeted dynamic verification (pytest + live production Docker stack) + automated scans (`bandit`, `pip-audit`, `npm audit --omit=dev`).
+Status: **No critical/high code defects left unresolved in reviewed scope.** Verified findings remediated. Residual risks documented. **Not an independent penetration test.**
 
 ## Evidence (executed)
 
-- `cd Auth-Security-Starter/backend && python -m pytest -q` → **15 passed, 1 warning** (StarletteDeprecationWarning from `starlette.testclient`/httpx; no functional failure).
-- `python -m bandit -q -r Auth-Security-Starter/backend/app -x tests` → **0 Medium/High**, 8 Low (all false positives: `"bearer"` token type constants / `mfa_challenge_token: None`).
-- `python -m pip_audit -r Auth-Security-Starter/backend/requirements.txt` → **7 known vulns in `cryptography 46.0.7`** (PYSEC-2026-3552/3553/3554, GHSA-537c-gmf6-5ccf). Remediation: pinned requirement raised to `cryptography>=48.0.1,<51.0` (install/lock must pull fixed build in deployment).
+- `cd Auth-Security-Starter/backend && python -m pytest -q` → **40 passed, 1 warning** (StarletteDeprecationWarning from `starlette.testclient`/httpx; no functional failure). Includes `tests/test_security_verification.py` (13 tests covering password hashing, JWT validation/tampering/expiry, refresh rotation and reuse, session revocation, CSRF/Origin, rate limiting, account recovery, MFA recovery codes, security headers/secret exposure, and two-tenant isolation).
+- `python -m bandit -q -r Auth-Security-Starter/backend/app -x tests` → **0 Medium/High**, 9 Low (false positives: `"bearer"` token-type constants / `mfa_challenge_token: None` / `try_except_pass` in TOTP fallback-to-recovery verification).
+- `python -m pip-audit -r Auth-Security-Starter/backend/requirements.txt` on a fresh install of the manifest → **No known vulnerabilities found** (prior `cryptography 46.0.7` advisory set resolved by `cryptography>=48.0.1,<51.0`).
 - `cd Auth-Security-Starter/frontend && npm audit --omit=dev` → **0 vulnerabilities**.
+- Live production Docker stack (base + prod overlay + temporary SMTP capture): startup validation (PostgreSQL/Redis/SMTP) OK, migrations applied, `/health/ready` 200, security headers + HSTS present, `/docs` 404, `TrustedHostMiddleware` rejects untrusted Host (400), RBAC admin 200 / non-admin 403, CSRF+Origin enforced, refresh reuse detection 401, reset-token single-use enforced, Redis login rate limiting 429, no secrets in `/api/v1/config` or container logs. Production ports bound to `127.0.0.1`; PostgreSQL/Redis unpublished; `no-new-privileges` applied.
 
 ## Checklist (requested)
 
@@ -42,6 +43,11 @@ Status: **No critical/high code defects left unresolved in reviewed scope.** Res
 | SA-02 | **Medium** | Dependency vulnerability set in `cryptography 46.0.7` (PYSEC-2026-3552/3553/3554, GHSA-537c-gmf6-5ccf). | **Fixed in manifest** | `backend/requirements.txt` updated to `cryptography>=48.0.1,<51.0`. Deployment must reinstall/lock to a fixed version. |
 | SA-03 | **Low** | Bandit B105 false positives on token-type string constants. | **Accepted (false positive)** | No secrets; values are protocol constants (`"bearer"`, `None`). |
 | SA-04 | **Low** | TestClient/httpx deprecation warning. | **Accepted** | Non-runtime; test stack warning only. |
+| P5-01 | **Medium** | Older unused password-reset (and email-verification) tokens stayed valid after a newer token was issued for the same user, permitting stale-token use. | **Fixed** | `app/services/token_service.py` marks prior unused tokens `used_at` when issuing a replacement; regression tests `test_account_recovery_is_generic_and_invalidates_stale_tokens` and `test_resend_verification_invalidates_stale_verification_token`. |
+| P5-02 | **Low** | `require_permissions` joined `RolePermission`/`Permission` without explicit tenant predicates, and `assign_role` allowed a superadmin to assign a role from another tenant to a user. | **Fixed** | Added `RolePermission.tenant_id`/`Permission.tenant_id` filters in `app/core/deps.py`, rejected cross-tenant role assignment in `app/api/routes_admin.py`; regression tests `test_two_independent_tenants_isolation` and `test_superadmin_cannot_assign_cross_tenant_role`. |
+| P5-03 | **Low** | Unknown-email login responded faster than wrong-password login (timing side channel for account enumeration). | **Fixed** | `app/services/auth_service.py` performs Argon2 verification against a lazily generated dummy hash when the user/missing password hash is absent. |
+| P5-04 | **Medium** | Production Docker healthcheck requested `http://127.0.0.1:8000/health/ready`, which `TrustedHostMiddleware` rejected (400) whenever customer `TRUSTED_HOSTS` omitted `127.0.0.1`, leaving the backend permanently unhealthy. | **Fixed** | `docker/docker-compose.yml` sends the first configured trusted host in the healthcheck `Host` header without widening the trusted-host allowlist. Verified live. |
+| P5-05 | **Medium** | Published backend/frontend ports bound to all host interfaces by default; `--proxy-headers` trust scope was implicit. | **Fixed** | Added `BACKEND_BIND_HOST`/`FRONTEND_BIND_HOST` (default `127.0.0.1` in `.env.production.example`, `0.0.0.0` in dev example) and explicit `UVICORN_FORWARDED_ALLOW_IPS` (default `127.0.0.1`); documented reverse-proxy `X-Forwarded-For` overwrite requirement in `DEPLOYMENT.md`/`CONFIGURATION.md`. |
 
 ## Residual risks / operator requirements
 
@@ -49,11 +55,12 @@ Status: **No critical/high code defects left unresolved in reviewed scope.** Res
 - **HS256 symmetric JWT**: secure when `SECRET_KEY` is strong and private; rotate/revoke via `token_version` + session revocation on compromise response.
 - **No real penetration test performed.** This is a code-review + automated-scan audit, not a pentest.
 - **MFA TOTP secret is shown once at setup** (by design for authenticator enrollment); operators must treat setup response as sensitive and deliver only over TLS.
-- **Account enumeration**: register returns conflict for existing email (common tradeoff); login/reset/verify responses are generic.
+- **Account enumeration**: register returns conflict for existing email (common tradeoff); login/reset/verify responses are generic and unknown-email login uses dummy Argon2 verification for timing equalization.
+- **Proxy header trust**: `UVICORN_FORWARDED_ALLOW_IPS` must list only the real reverse proxy IP(s), and that proxy must overwrite `X-Forwarded-For`; otherwise IP-based rate limits can be bypassed.
 - **SMTP/TLS/cert validation** depends on deployment environment; configure trusted SMTP and TLS in production.
 - **Docker/infra hardening** (secrets manager, network policies, WAF, log retention/monitoring, backups) is deployment-specific and must be applied by operator.
 - **Dependency freshness**: re-run `pip-audit`/`npm audit` in CI before release; pin/lock exact versions for reproducible builds.
 
 ## Conclusion
 
-Phase 5 hardening review found no unresolved critical/high application vulnerabilities in the reviewed code paths. The two actionable findings (2FA rate limiting, cryptography minimum version) were remediated in code/manifest, and existing automated tests pass after the changes.
+Commercialization Phase 5 verification found no unresolved critical/high application vulnerabilities in the reviewed code paths. All actionable application and Docker configuration findings were remediated, 40 backend tests pass, automated dependency scans are clean, and a live production Docker security smoke test passed. This is a code review + automated scan + focused runtime verification, not independent penetration-test certification.

@@ -102,6 +102,16 @@ def create_email_verification_token(db: Session, *, user_id: str, tenant_id: str
     settings = get_settings()
     token = generate_token(32)
     now = utcnow()
+    stale = db.scalars(
+        select(EmailVerificationToken).where(
+            EmailVerificationToken.user_id == user_id,
+            EmailVerificationToken.tenant_id == tenant_id,
+            EmailVerificationToken.used_at.is_(None),
+        )
+    ).all()
+    for row in stale:
+        row.used_at = now
+        db.add(row)
     db.add(
         EmailVerificationToken(
             tenant_id=tenant_id,
@@ -120,6 +130,16 @@ def create_password_reset_token(db: Session, *, user_id: str, tenant_id: str) ->
     settings = get_settings()
     token = generate_token(32)
     now = utcnow()
+    stale = db.scalars(
+        select(PasswordResetToken).where(
+            PasswordResetToken.user_id == user_id,
+            PasswordResetToken.tenant_id == tenant_id,
+            PasswordResetToken.used_at.is_(None),
+        )
+    ).all()
+    for row in stale:
+        row.used_at = now
+        db.add(row)
     db.add(
         PasswordResetToken(
             tenant_id=tenant_id,

@@ -342,7 +342,7 @@ def assign_role(
     role = db.get(Role, payload.role_id)
     if not user or not _allows_tenant(actor, user.tenant_id):
         raise HTTPException(status_code=404, detail="User not found")
-    if not role or not _allows_tenant(actor, role.tenant_id):
+    if not role or not _allows_tenant(actor, role.tenant_id) or role.tenant_id != user.tenant_id:
         raise HTTPException(status_code=404, detail="Role not found")
     exists = db.scalar(select(UserRole).where(UserRole.user_id == user.id, UserRole.role_id == role.id, UserRole.tenant_id == user.tenant_id))
     if not exists:

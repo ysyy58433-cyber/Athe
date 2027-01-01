@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import secrets
+
 from fastapi import HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.core.security import (
     create_access_token,
     create_mfa_challenge_token,
     decode_token,
+    hash_password,
     hash_token,
     utcnow,
     verify_password,
@@ -38,6 +41,16 @@ from app.services.session_service import (
 )
 from app.services.tenant_service import normalize_email, resolve_tenant_for_login
 from app.services.token_service import issue_session, revoke_all_user_sessions, revoke_session, rotate_session_refresh_token
+
+
+_dummy_password_hash: str | None = None
+
+
+def _verify_dummy_password(password: str) -> None:
+    global _dummy_password_hash
+    if _dummy_password_hash is None:
+        _dummy_password_hash = hash_password(secrets.token_urlsafe(32))
+    verify_password(_dummy_password_hash, password)
 
 
 def serialize_user(db: Session, user: User) -> dict:
@@ -123,7 +136,12 @@ def login_user(db: Session, *, email: str, password: str, tenant_id: str | None,
         db.commit()
         raise HTTPException(status_code=423, detail="Account temporarily locked. Try again later.")
 
-    if not user or not user.password_hash or not verify_password(user.password_hash, password):
+    if not user or not user.password_hash:
+        _verify_dummy_password(password)
+        handle_failed_login(db, user=user, tenant_id=tenant.id, email=email_n, request=request)
+        raise generic_error
+
+    if not verify_password(user.password_hash, password):
         handle_failed_login(db, user=user, tenant_id=tenant.id, email=email_n, request=request)
         raise generic_error
 

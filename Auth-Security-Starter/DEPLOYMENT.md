@@ -9,7 +9,8 @@
 - PostgreSQL (`DATABASE_URL` built by Compose from `POSTGRES_*`), not SQLite.
 - Redis internal to Compose for shared rate limiting/MFA replay protection; `RATE_LIMIT_FAIL_CLOSED_IN_PRODUCTION=true`.
 - `EMAIL_MODE=smtp` with real SMTP credentials/TLS.
-- Terminate TLS at a reverse proxy (Nginx/Caddy/Traefik). Forward `X-Forwarded-*`; `--proxy-headers` is already set.
+- Terminate TLS at a reverse proxy (Nginx/Caddy/Traefik). Bind published ports to loopback (`BACKEND_BIND_HOST=127.0.0.1`, `FRONTEND_BIND_HOST=127.0.0.1`) so the API/frontend are not directly exposed without TLS.
+- Configure `UVICORN_FORWARDED_ALLOW_IPS` to the exact trusted proxy IP(s) (default `127.0.0.1`). The reverse proxy must overwrite `X-Forwarded-For` with the real client IP; otherwise an attacker can spoof it to bypass IP-based rate limiting.
 - Postgres/Redis are not published to the host in the production Compose files.
 
 ## Docker Compose (production)

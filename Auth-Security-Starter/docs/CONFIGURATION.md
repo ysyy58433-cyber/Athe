@@ -29,6 +29,14 @@ Source: `backend/app/core/config.py` (`.env`). Templates: `.env.example` (develo
 | `FRONTEND_BASE_URL` | http://localhost:3000 | Used in email links |
 | `TRUSTED_HOSTS` | localhost,127.0.0.1,testserver | TrustedHostMiddleware |
 
+## Docker deployment
+| Variable | Default | Notes |
+|---|---|---|
+| `BACKEND_BIND_HOST` | 127.0.0.1 (prod), 0.0.0.0 (dev example) | Host interface for the published API port |
+| `FRONTEND_BIND_HOST` | 127.0.0.1 (prod), 0.0.0.0 (dev example) | Host interface for the published frontend port |
+| `BACKEND_PORT` / `FRONTEND_PORT` | 8000 / 3000 | Published host ports |
+| `UVICORN_FORWARDED_ALLOW_IPS` | 127.0.0.1 | Trusted proxy IP(s) for `X-Forwarded-For`; proxy must overwrite this header |
+
 ## Data / Security
 | Variable | Default | Notes |
 |---|---|---|
