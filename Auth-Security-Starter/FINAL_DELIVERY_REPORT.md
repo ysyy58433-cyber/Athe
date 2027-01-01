@@ -2,7 +2,7 @@
 
 Date: 2026-12-31
 Source branch: `release-verification-1.0.0` (merged into `main`)
-Release source (main): `6d59bef4e010639087b73659deab2fdb77b57be3`
+Release source: `main` (merge commit `6d59bef4e010639087b73659deab2fdb77b57be3`; final report/packaging commit `0cdd98d6ab5ff72bcffaecc7fb51723732c027f2`)
 Verification baseline commit: `60f44499eee942abf263968d2de21c4a8337a07e`
 
 ## Scope completed
