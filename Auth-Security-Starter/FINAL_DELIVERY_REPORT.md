@@ -1,7 +1,8 @@
 # Final Delivery Report — Athe Auth & Security (Release Verification)
 
 Date: 2026-12-31
-Branch: `release-verification-1.0.0` (not merged)
+Source branch: `release-verification-1.0.0` (merged into `main`)
+Release source (main): `6d59bef4e010639087b73659deab2fdb77b57be3`
 Verification baseline commit: `60f44499eee942abf263968d2de21c4a8337a07e`
 
 ## Scope completed
