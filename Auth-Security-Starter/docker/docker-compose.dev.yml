@@ -1,0 +1,25 @@
+services:
+  postgres:
+    ports:
+      - "${DEV_POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    ports:
+      - "${DEV_REDIS_PORT:-6379}:6379"
+
+  backend:
+    environment:
+      APP_ENV: development
+      EMAIL_MODE: ${EMAIL_MODE:-console}
+      REFRESH_TOKEN_COOKIE_SECURE: false
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-http://localhost:3000}
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-localhost,127.0.0.1,backend}
+    command: sh -c "python -m app.scripts.validate_startup --skip-smtp && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers"
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000/api/v1}

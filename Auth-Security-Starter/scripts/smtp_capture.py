@@ -99,8 +99,9 @@ def main() -> None:
     smtp_port = int(os.environ.get("SMTP_CAPTURE_PORT", "8025"))
     http_port = int(os.environ.get("SMTP_CAPTURE_HTTP_PORT", "8026"))
     socketserver.ThreadingTCPServer.allow_reuse_address = True
-    smtp = socketserver.ThreadingTCPServer(("127.0.0.1", smtp_port), SMTPHandler)
-    http = ThreadingHTTPServer(("127.0.0.1", http_port), HTTPHandler)
+    host = os.environ.get("SMTP_CAPTURE_HOST", "127.0.0.1")
+    smtp = socketserver.ThreadingTCPServer((host, smtp_port), SMTPHandler)
+    http = ThreadingHTTPServer((host, http_port), HTTPHandler)
     threading.Thread(target=http.serve_forever, daemon=True).start()
     print(f"smtp_capture ready: SMTP 127.0.0.1:{smtp_port} HTTP 127.0.0.1:{http_port}", flush=True)
     smtp.serve_forever()

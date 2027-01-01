@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import sys
 from pathlib import Path
 
@@ -17,13 +19,27 @@ from app.services.rbac_service import assign_role_by_name, ensure_default_rbac  
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create or promote a bootstrap admin user")
     parser.add_argument("--email", required=True)
-    parser.add_argument("--password", required=True)
+    parser.add_argument("--password", help="Deprecated: prefer --password-stdin or ATHE_ADMIN_PASSWORD")
+    parser.add_argument("--password-stdin", action="store_true", help="Read password from standard input")
     parser.add_argument("--full-name", default="Administrator")
     parser.add_argument("--tenant-slug", default="default")
     parser.add_argument("--superadmin", action="store_true", help="Grant global break-glass superadmin")
     args = parser.parse_args()
 
-    policy_error = validate_password_policy(args.password)
+    if args.password is not None:
+        print("Warning: --password exposes the password in process listings; use --password-stdin or ATHE_ADMIN_PASSWORD", file=sys.stderr)
+        password = args.password
+    elif args.password_stdin:
+        password = sys.stdin.readline().rstrip("\r\n")
+    elif os.environ.get("ATHE_ADMIN_PASSWORD"):
+        password = os.environ["ATHE_ADMIN_PASSWORD"]
+    elif sys.stdin.isatty():
+        password = getpass.getpass("Admin password: ")
+    else:
+        print("Password required: use --password-stdin or set ATHE_ADMIN_PASSWORD", file=sys.stderr)
+        return 2
+
+    policy_error = validate_password_policy(password)
     if policy_error:
         print(f"Password rejected: {policy_error}", file=sys.stderr)
         return 2
@@ -55,7 +71,7 @@ def main() -> int:
                 tenant_id=tenant.id,
                 email=email,
                 full_name=args.full_name,
-                password_hash=hash_password(args.password),
+                password_hash=hash_password(password),
                 is_active=True,
                 is_email_verified=True,
                 is_superadmin=args.superadmin,
@@ -67,7 +83,7 @@ def main() -> int:
             db.flush()
             print(f"Created admin user: {email}")
         else:
-            user.password_hash = hash_password(args.password)
+            user.password_hash = hash_password(password)
             user.is_active = True
             user.is_email_verified = True
             if args.superadmin:

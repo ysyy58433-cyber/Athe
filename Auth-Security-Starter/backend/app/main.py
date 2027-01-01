@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -154,6 +154,13 @@ def health_ready():
         db.execute(text("SELECT 1"))
     finally:
         db.close()
+    if settings.is_production:
+        from app.core.startup_health import check_redis_ready
+
+        try:
+            check_redis_ready(settings)
+        except Exception:
+            raise HTTPException(status_code=503, detail="Redis unavailable")
     return {"status": "ready"}
 
 

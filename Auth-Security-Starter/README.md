@@ -13,7 +13,7 @@ Athe Auth & Security provides a reusable auth/security foundation for web applic
 - **Security**: Argon2 password hashing, password policy, rate limiting (Redis + fallback; prod fail-closed option), lockout, audit/security events, security headers, request size limits, safe error handling, token-version invalidation.
 - **Multi-tenancy (optional)**: `TENANT_MODE=enabled` with tenant-scoped data and admin tenant management; backend-enforced isolation. See `docs/MULTI_TENANCY.md`.
 - **Admin UI**: dashboard, users, roles, sessions, audit logs, security/MFA/profile pages.
-- **Ops**: Docker Compose (Postgres/Redis/backend/frontend), health/readiness endpoints, Alembic migrations, env-based config.
+- **Ops**: Production and development Docker Compose configurations, startup validation, health/readiness endpoints, Alembic migrations, env-based config, backup/restore scripts.
 
 ## Architecture overview
 - **Backend**: FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL/SQLite(dev) + Redis. Modules: `app/api` (routes), `app/core` (config/security/deps/rate-limit), `app/services` (auth/token/rbac/email/audit), `app/models`, `app/schemas`, `app/db`.
@@ -28,22 +28,24 @@ See `ARCHITECTURE.md`.
 ## Installation
 See `INSTALLATION.md` (Docker quick start + local dev).
 
-Quick Docker:
+Quick Docker (production):
 ```bash
-cp .env.example .env
-# set SECRET_KEY and TOTP_ENCRYPTION_KEY
-docker compose -f docker/docker-compose.yml up --build -d
+cp .env.production.example .env
+# fill POSTGRES_PASSWORD, SECRET_KEY, TOTP_ENCRYPTION_KEY, SMTP_*, CORS_ORIGINS, FRONTEND_BASE_URL, TRUSTED_HOSTS, NEXT_PUBLIC_API_BASE_URL
+./scripts/start.sh
 curl -fsS http://localhost:8000/health/ready
 ```
 
 ## Configuration
-See `CONFIGURATION.md` and `.env.example`. Key vars: `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGINS`, `FRONTEND_BASE_URL`, cookie/email/tenant settings. Production validation rejects insecure defaults.
+See `CONFIGURATION.md`, `.env.production.example`, and `.env.example`. Key vars: `SECRET_KEY`, `TOTP_ENCRYPTION_KEY`, `POSTGRES_*`, `REDIS_URL`, `CORS_ORIGINS`, `FRONTEND_BASE_URL`, cookie/email/tenant settings. Startup validation rejects insecure defaults and verifies DB/Redis/SMTP connectivity without printing secrets.
 
 ## Running instructions
-- Docker: `docker compose -f docker/docker-compose.yml up --build -d`
+- Docker production: `./scripts/start.sh`
+- Docker development: `./scripts/start.sh --dev`
 - Backend local: `cd backend && pip install -r requirements.txt && alembic upgrade head && uvicorn app.main:app --reload`
 - Frontend local: `cd frontend && npm ci && npm run dev`
-- Create admin: `python -m app.scripts.create_admin --email admin@example.com --password 'StrongPass123!'` (run inside `backend/` or container).
+- Create admin: `ATHE_ADMIN_PASSWORD='StrongUniquePass123!' ./scripts/provision_admin.sh admin@yourdomain.com --superadmin` (or `python -m app.scripts.create_admin --email ... --password-stdin` inside `backend/`).
+- Operations, restart, backup/restore: `docs/OPERATIONS.md`
 
 ## API documentation access
 - OpenAPI/Swagger (non-production): `http://localhost:8000/docs`

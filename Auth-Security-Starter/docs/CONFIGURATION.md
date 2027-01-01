@@ -1,6 +1,6 @@
 # Configuration Reference
 
-Source: `backend/app/core/config.py` (`.env`). Production startup validates critical settings.
+Source: `backend/app/core/config.py` (`.env`). Templates: `.env.example` (development), `.env.production.example` (production). Production startup runs `python -m app.scripts.validate_startup` before migrations and checks config strength, PostgreSQL, Redis, and SMTP connectivity without printing secrets.
 
 ## Core
 | Variable | Default | Notes |
@@ -53,8 +53,8 @@ Source: `backend/app/core/config.py` (`.env`). Production startup validates crit
 | Variable | Default | Notes |
 |---|---|---|
 | `TENANT_MODE` | disabled | `disabled|enabled` |
-| `BOOTSTRAP_ADMIN_EMAIL` | empty | Used by create_admin script |
-| `BOOTSTRAP_ADMIN_PASSWORD` | empty | Used by create_admin script |
+| `ATHE_ADMIN_PASSWORD` | empty | Optional password source for `scripts/provision_admin.sh`; the admin email is passed as an argument |
+| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | empty | Legacy unused settings in `config.py`; not read by any code |
 
 ## Password / lockout / rate limits
 | Variable | Default |
@@ -69,8 +69,10 @@ Source: `backend/app/core/config.py` (`.env`). Production startup validates crit
 | `MFA_RATE_LIMIT_PER_MINUTE` | 10 |
 
 ## Production checklist
-- Set strong unique `SECRET_KEY` and `TOTP_ENCRYPTION_KEY`.
-- Use PostgreSQL + Redis.
+- Start from `.env.production.example`; never use `.env.example` development values in production.
+- Set strong unique `SECRET_KEY` and 64-hex `TOTP_ENCRYPTION_KEY`, and a strong `POSTGRES_PASSWORD`.
+- Replace all example domains in `CORS_ORIGINS`, `FRONTEND_BASE_URL`, `TRUSTED_HOSTS`, `SMTP_FROM_EMAIL`, and `NEXT_PUBLIC_API_BASE_URL`.
+- Use PostgreSQL + Redis (Compose builds `DATABASE_URL` from `POSTGRES_*`).
 - Set `REFRESH_TOKEN_COOKIE_SECURE=true`, HTTPS, explicit CORS/TRUSTED_HOSTS.
 - Set `EMAIL_MODE=smtp` and valid SMTP settings.
-- Run `alembic upgrade head` before serving traffic.
+- Startup validation and `alembic upgrade head` run automatically before uvicorn serves traffic.
