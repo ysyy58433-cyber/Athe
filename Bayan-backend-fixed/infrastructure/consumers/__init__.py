@@ -1,1 +1,0 @@
-"""Infrastructure consumer implementations."""

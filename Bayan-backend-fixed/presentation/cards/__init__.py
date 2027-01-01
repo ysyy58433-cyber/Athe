@@ -1,1 +1,0 @@
-"""Telegram card renderers."""

@@ -1,1 +1,0 @@
-"""Telegram bot presentation layer."""
