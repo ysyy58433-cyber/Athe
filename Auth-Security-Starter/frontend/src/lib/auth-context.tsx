@@ -38,7 +38,7 @@ export function AuthProvider({children}:{children:React.ReactNode}) {
           const me = await AuthApi.me(access);
           setUser(me);
         }
-      } catch (e:any) {
+      } catch {
         sessionStorage.removeItem(TOKEN_KEY); setToken(null); setUser(null);
       } finally { setLoading(false); }
     })();
