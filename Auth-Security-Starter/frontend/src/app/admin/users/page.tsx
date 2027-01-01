@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { RefreshCw, Search, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { RefreshCw, Search, Users, X } from 'lucide-react';
 import { AppShell, Alert, Badge, Button, Card, Field, PageSkeleton, Table } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { AdminApi } from '@/lib/api';
@@ -48,11 +48,11 @@ export default function AdminUsers() {
       {err && <Alert kind="error">{err}</Alert>}
       {msg && <Alert kind="ok">{msg}</Alert>}
       <Card className="card-flush">
-        <form className="row items-end gap-3 p-5 border-b border-[var(--line)]" onSubmit={search}>
-          <div style={{ flex: 1, minWidth: 210 }}>
+        <form className="row items-end gap-3 border-b border-[var(--line)] bg-[rgba(16,24,43,0.4)] p-5" onSubmit={search}>
+          <div className="min-w-[210px] flex-1">
             <Field label="Filter by email" value={q} onChange={e => setQ(e.target.value)} placeholder="user@example.com" />
           </div>
-          <div style={{ minWidth: 150 }}>
+          <div className="min-w-[150px]">
             <label htmlFor="active-filter">Account status</label>
             <select id="active-filter" value={activeFilter} onChange={e => { setActiveFilter(e.target.value); setOffset(0); }}>
               <option value="">All</option><option value="true">Active</option><option value="false">Inactive</option>
@@ -65,9 +65,9 @@ export default function AdminUsers() {
         </form>
         {loading ? <div className="p-5"><PageSkeleton /></div> : (
           <>
-            <div className="space-between px-5 py-3 small muted">
+            <div className="space-between border-b border-[var(--line)] px-5 py-3 small muted">
               <span>{total} user{total === 1 ? '' : 's'} · Page {Math.floor(offset / PAGE_SIZE) + 1} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}</span>
-              <Button variant="ghost" className="btn-sm" onClick={load}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button>
+              <Button variant="ghost" size="sm" onClick={load}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button>
             </div>
             <Table headers={['User', 'Status', 'MFA', 'Roles', 'Actions']}>
               {items.map((u: any) => (
@@ -75,10 +75,10 @@ export default function AdminUsers() {
                   <td>
                     <div className="font-semibold">{u.full_name || u.email}</div>
                     <div className="small muted">{u.email}</div>
-                    <div className="small muted code mt-1 inline-block" style={{ padding: '2px 6px' }}>{u.id}</div>
+                    <div className="code mt-1.5 inline-block text-[10.5px] text-[var(--muted)]" style={{ padding: '2px 7px' }}>{u.id}</div>
                   </td>
                   <td>
-                    <div className="row" style={{ gap: 4 }}>
+                    <div className="row" style={{ gap: 5 }}>
                       <Badge tone={u.is_active ? 'ok' : 'danger'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
                       <Badge tone={u.is_email_verified ? 'ok' : 'warn'}>{u.is_email_verified ? 'Verified' : 'Unverified'}</Badge>
                     </div>
@@ -87,17 +87,22 @@ export default function AdminUsers() {
                   <td>
                     <div className="row" style={{ gap: 6 }}>
                       {(u.roles || []).map((r: any) => (
-                        <span key={r.id} className="badge brand">
+                        <span key={r.id} className="badge brand gap-1.5 pr-1.5">
                           {r.name}
-                          <button type="button" aria-label={`Remove role ${r.name}`} onClick={() => removeRole(u.id, r.id)} className="ml-1 rounded p-0.5 text-rose-300 hover:text-rose-100">
-                            <X size={12} aria-hidden="true" />
+                          <button
+                            type="button"
+                            aria-label={`Remove role ${r.name}`}
+                            onClick={() => removeRole(u.id, r.id)}
+                            className="inline-flex size-4 items-center justify-center rounded-full text-sky-200 hover:bg-rose-400/25 hover:text-rose-200"
+                          >
+                            <X size={11} aria-hidden="true" />
                           </button>
                         </span>
                       ))}
                       {!(u.roles || []).length && <span className="small muted">No roles</span>}
                     </div>
                     <select
-                      className="mt-2"
+                      className="mt-2.5"
                       defaultValue=""
                       aria-label={`Assign role to ${u.email}`}
                       onChange={e => { if (e.target.value) { assignRole(u.id, e.target.value); e.target.value = ''; } }}
@@ -109,17 +114,25 @@ export default function AdminUsers() {
                   </td>
                   <td>
                     <div className="stack" style={{ gap: 8 }}>
-                      <Button variant="secondary" className="btn-sm" onClick={() => toggle(u)}>{u.is_active ? 'Deactivate' : 'Activate'}</Button>
-                      <Link href={`/admin/sessions?user_id=${encodeURIComponent(u.id)}`} className="small">View sessions →</Link>
+                      <Button variant="secondary" size="sm" onClick={() => toggle(u)}>{u.is_active ? 'Deactivate' : 'Activate'}</Button>
+                      <Link href={`/admin/sessions?user_id=${encodeURIComponent(u.id)}`} className="small whitespace-nowrap text-xs">View sessions →</Link>
                     </div>
                   </td>
                 </tr>
               ))}
-              {!items.length && <tr><td colSpan={5} className="py-10 text-center small muted">No users found.</td></tr>}
+              {!items.length && (
+                <tr><td colSpan={5} className="py-12 text-center">
+                  <Users size={24} className="mx-auto mb-2 text-[var(--subtle)]" aria-hidden="true" />
+                  <span className="small muted">No users found.</span>
+                </td></tr>
+              )}
             </Table>
-            <div className="row px-5 py-4 border-t border-[var(--line)]">
-              <Button variant="secondary" className="btn-sm" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
-              <Button variant="secondary" className="btn-sm" disabled={loading || offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
+            <div className="space-between border-t border-[var(--line)] px-5 py-4">
+              <span className="small muted">{total ? `${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} of ${total}` : '0 results'}</span>
+              <div className="row">
+                <Button variant="secondary" size="sm" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</Button>
+                <Button variant="secondary" size="sm" disabled={loading || offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</Button>
+              </div>
             </div>
           </>
         )}

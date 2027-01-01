@@ -1,6 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { AuthApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { Alert, AuthShell, Button, Field } from '@/components/ui';
@@ -27,9 +29,15 @@ export default function MfaPage() {
       <form className="stack" onSubmit={onSubmit}>
         {err && <Alert kind="error">{err}</Alert>}
         {!challenge && <Alert kind="error">Missing MFA challenge. Please sign in again.</Alert>}
-        <Field label="MFA code or recovery code" value={code} onChange={e => setCode(e.target.value)} required autoComplete="one-time-code" placeholder="123456 or XXXXX-XXXXX" />
-        <Button disabled={loading || !challenge} type="submit">{loading ? 'Verifying…' : 'Verify'}</Button>
+        <Field label="MFA code or recovery code" value={code} onChange={e => setCode(e.target.value)} required autoComplete="one-time-code" placeholder="123456 or XXXXX-XXXXX" hint="TOTP codes rotate every 30 seconds. Recovery codes can be used once." />
+        <Button variant="shimmer" disabled={loading || !challenge} type="submit" className="w-full min-h-11">
+          <ShieldCheck size={16} aria-hidden="true" />
+          {loading ? 'Verifying…' : 'Verify'}
+        </Button>
       </form>
+      <div className="mt-6 border-t border-[var(--line)] pt-5 text-center text-xs text-[var(--muted)]">
+        <Link href="/login" className="font-medium text-[var(--muted)] hover:text-[var(--text)]">Back to sign in</Link>
+      </div>
     </AuthShell>
   );
 }

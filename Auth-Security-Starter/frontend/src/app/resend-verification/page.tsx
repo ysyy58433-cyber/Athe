@@ -1,8 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Mail } from 'lucide-react';
 import { AuthApi } from '@/lib/api';
-import { Alert, AuthShell, Button, Field } from '@/components/ui';
+import { Alert, AuthShell, Button, Disclosure, Field } from '@/components/ui';
 
 export default function ResendVerification() {
   const [email, setEmail] = useState(''); const [tenantId, setTenantId] = useState('');
@@ -14,20 +15,22 @@ export default function ResendVerification() {
     catch (e: any) { setErr(e.message); } finally { setLoading(false); }
   }
   return (
-    <AuthShell title="Resend verification email" subtitle="Request a new verification link.">
+    <AuthShell title="Resend verification email" subtitle="Request a fresh verification link to be sent to your inbox.">
       <form className="stack" onSubmit={onSubmit}>
         {err && <Alert kind="error">{err}</Alert>}
-        {msg && <Alert kind="ok">{msg}</Alert>}
+        {msg && <Alert kind="ok"><span>{msg}</span></Alert>}
         <Field label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" placeholder="you@company.com" />
-        <details className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-4 py-3">
-          <summary className="cursor-pointer text-xs font-medium text-[var(--muted)]">Multi-tenant options</summary>
-          <div className="mt-3">
-            <Field label="Tenant ID (optional / multi-tenant)" value={tenantId} onChange={e => setTenantId(e.target.value)} />
-          </div>
-        </details>
-        <Button disabled={loading} type="submit">{loading ? 'Sending…' : 'Resend verification'}</Button>
+        <Disclosure label="Multi-tenant options">
+          <Field label="Tenant ID (optional / multi-tenant)" value={tenantId} onChange={e => setTenantId(e.target.value)} />
+        </Disclosure>
+        <Button variant="shimmer" disabled={loading} type="submit" className="w-full min-h-11">
+          <Mail size={16} aria-hidden="true" />
+          {loading ? 'Sending…' : 'Resend verification'}
+        </Button>
       </form>
-      <div className="mt-6 text-center text-xs text-[var(--muted)]"><Link href="/login">Back to sign in</Link></div>
+      <div className="mt-6 border-t border-[var(--line)] pt-5 text-center text-xs text-[var(--muted)]">
+        <Link href="/login" className="font-medium text-[var(--muted)] hover:text-[var(--text)]">Back to sign in</Link>
+      </div>
     </AuthShell>
   );
 }

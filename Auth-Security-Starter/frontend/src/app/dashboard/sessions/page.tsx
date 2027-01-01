@@ -24,35 +24,49 @@ export default function SessionsPage() {
     if (!token) return; if (!confirm('Revoke all other sessions?')) return;
     try { await SecurityApi.revokeAll(token, true); setMsg('Other sessions revoked.'); await load(); } catch (e: any) { setErr(e.message); }
   }
+  const signedInCount = items.filter(s => s.is_active).length;
   return (
-    <AppShell title="Active sessions" subtitle="See where your account is signed in and revoke access.">
+    <AppShell
+      title="Active sessions"
+      subtitle="See where your account is signed in and revoke access."
+      actions={
+        <div className="row">
+          <Button variant="secondary" size="sm" onClick={load} disabled={loading}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button>
+          <Button variant="danger" onClick={revokeAll} disabled={loading}>Revoke other sessions</Button>
+        </div>
+      }
+    >
       {err && <Alert kind="error">{err}</Alert>}
       {msg && <Alert kind="ok">{msg}</Alert>}
       {loading ? <PageSkeleton /> : (
         <Card
           title="Session inventory"
           description="Revoking a session invalidates its refresh token immediately."
-          action={<div className="row"><Button variant="secondary" onClick={load} disabled={loading}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button><Button variant="danger" onClick={revokeAll} disabled={loading}>Revoke other sessions</Button></div>}
+          icon={<MonitorSmartphone size={18} />}
           className="card-flush"
         >
-          <Table headers={['Device', 'IP', 'Last seen', 'Expires', 'Status', '']}>
+          <div className="border-b border-[var(--line)] bg-[rgba(7,11,20,0.25)] px-6 py-3 text-xs text-[var(--muted)]">
+            {signedInCount} signed-in device{signedInCount === 1 ? '' : 's'} · {items.length} session{items.length === 1 ? '' : 's'} recorded
+          </div>
+          <Table headers={['Device', 'IP address', 'Last seen', 'Expires', 'Status', '']}>
             {items.map(s => (
               <tr key={s.id}>
                 <td>
-                  <div className="flex items-center gap-2 font-semibold">
+                  <div className="flex flex-wrap items-center gap-2 font-semibold">
                     <MonitorSmartphone size={15} className="text-sky-300" aria-hidden="true" />
-                    {s.device_label || 'Session'} {s.is_current && <Badge tone="ok">Current</Badge>}
+                    <span>{s.device_label || 'Session'}</span>
+                    {s.is_current && <Badge tone="brand">Current</Badge>}
                   </div>
-                  <div className="small muted mt-1 max-w-[340px] truncate">{s.user_agent || '—'}</div>
+                  <div className="small muted mt-1 max-w-[320px] truncate" title={s.user_agent}>{s.user_agent || '—'}</div>
                 </td>
-                <td className="small">{s.ip_address || '—'}</td>
-                <td className="small">{new Date(s.last_seen_at).toLocaleString()}</td>
-                <td className="small">{new Date(s.expires_at).toLocaleString()}</td>
-                <td>{s.is_active ? <Badge tone="ok">Active</Badge> : <Badge tone="warn">Revoked/Expired</Badge>}</td>
-                <td>{s.is_active && !s.is_current && <Button variant="secondary" className="btn-sm" onClick={() => revoke(s.id)}>Revoke</Button>}</td>
+                <td className="small font-mono text-xs">{s.ip_address || '—'}</td>
+                <td className="small whitespace-nowrap">{new Date(s.last_seen_at).toLocaleString()}</td>
+                <td className="small whitespace-nowrap">{new Date(s.expires_at).toLocaleString()}</td>
+                <td>{s.is_active ? <Badge tone="ok">Active</Badge> : <Badge tone="neutral">Revoked/Expired</Badge>}</td>
+                <td>{s.is_active && !s.is_current && <Button variant="secondary" size="sm" onClick={() => revoke(s.id)}>Revoke</Button>}</td>
               </tr>
             ))}
-            {!items.length && <tr><td colSpan={6} className="py-10 text-center small muted">No sessions found.</td></tr>}
+            {!items.length && <tr><td colSpan={6} className="py-12 text-center small muted">No sessions found.</td></tr>}
           </Table>
         </Card>
       )}

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { AppShell, Alert, Badge, Button, Card, PageSkeleton, Table } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { SecurityApi } from '@/lib/api';
@@ -21,20 +21,21 @@ export default function ActivityPage() {
       {loading ? <PageSkeleton /> : (
         <Card
           title="Audit trail"
-          description="Showing your own audit events."
-          action={<Button variant="secondary" onClick={load} disabled={loading}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button>}
+          description="Showing your own audit events (up to the 100 most recent)."
+          icon={<Activity size={18} />}
+          action={<Button variant="secondary" size="sm" onClick={load} disabled={loading}><RefreshCw size={14} aria-hidden="true" /> Refresh</Button>}
           className="card-flush"
         >
-          <Table headers={['Time', 'Action', 'IP', 'Metadata']}>
+          <Table headers={['Time', 'Action', 'IP address', 'Metadata']}>
             {items.map((e: any) => (
               <tr key={e.id}>
-                <td className="small">{new Date(e.created_at).toLocaleString()}</td>
-                <td><Badge tone="brand">{e.action}</Badge></td>
-                <td className="small">{e.ip_address || '—'}</td>
-                <td className="small code" style={{ maxWidth: 420 }}>{e.metadata_json ? JSON.stringify(e.metadata_json) : '—'}</td>
+                <td className="small whitespace-nowrap">{new Date(e.created_at).toLocaleString()}</td>
+                <td><Badge tone="brand" className="font-mono">{e.action}</Badge></td>
+                <td className="small font-mono text-xs">{e.ip_address || '—'}</td>
+                <td className="font-mono text-xs text-[var(--muted)]" style={{ maxWidth: 380, overflowWrap: 'anywhere' }}>{e.metadata_json ? JSON.stringify(e.metadata_json) : '—'}</td>
               </tr>
             ))}
-            {!items.length && <tr><td colSpan={4} className="py-10 text-center small muted">No security events yet.</td></tr>}
+            {!items.length && <tr><td colSpan={4} className="py-12 text-center small muted">No security events yet.</td></tr>}
           </Table>
         </Card>
       )}

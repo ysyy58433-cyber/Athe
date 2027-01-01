@@ -16,12 +16,28 @@ export default function AdminSystem() {
   return (
     <AppShell title="System health & configuration" subtitle="Public runtime configuration and backend health status.">
       {err && <Alert kind="error">{err}</Alert>}
-      <div className="grid grid-2">
-        <Card title="Backend health" description="Live status from the health endpoint." action={<div className="row"><Badge tone={health?.status === 'ok' ? 'ok' : 'warn'}>{health?.status === 'ok' ? 'Operational' : 'Checking'}</Badge><Button variant="secondary" className="btn-sm" onClick={load} disabled={loading}>Check</Button></div>} className="stack">
-          <div className="flex items-center gap-2 small muted"><Activity size={14} aria-hidden="true" /> Public health probe</div>
+      <div className="grid grid-2 items-start">
+        <Card
+          title="Backend health"
+          description="Live status from the public health endpoint."
+          icon={<Activity size={18} />}
+          action={
+            <div className="row" style={{ gap: 8 }}>
+              <Badge tone={health?.status === 'ok' ? 'ok' : 'warn'} dot>{health?.status === 'ok' ? 'Operational' : 'Checking'}</Badge>
+              <Button variant="secondary" size="sm" onClick={load} disabled={loading}>Check</Button>
+            </div>
+          }
+          className="stack"
+        >
           <div className="code">{health ? JSON.stringify(health, null, 2) : 'Checking…'}</div>
+          <div className="small muted">Unauthenticated probe · checks API reachability and dependency readiness.</div>
         </Card>
-        <Card title="Runtime configuration" description="Non-secret settings exposed by the public config endpoint." action={<SlidersHorizontal size={18} className="text-sky-300" aria-hidden="true" />} className="stack">
+        <Card
+          title="Runtime configuration"
+          description="Non-secret settings exposed by the public config endpoint."
+          icon={<SlidersHorizontal size={18} />}
+          className="stack"
+        >
           <div className="code">{config ? JSON.stringify(config, null, 2) : 'Checking…'}</div>
           <div className="small muted">Secrets are never exposed by the public config endpoint. OAuth providers are shown only when a tested integration is configured.</div>
         </Card>

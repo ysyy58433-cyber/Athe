@@ -13,15 +13,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (loading || !user) return <Loading />;
   const allowed = !!user.is_superadmin || (user.permissions || []).some(p => ['users:read', 'roles:read', 'audit:read', 'sessions:read', 'security:manage'].includes(p));
   if (!allowed) return (
-    <div className="container" id="main-content">
-      <div className="card max-w-xl mx-auto mt-16 text-center stack">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-xl border border-rose-400/30 bg-rose-400/10 text-rose-300">
+    <main id="main-content" className="flex min-h-screen items-center justify-center px-4 py-16">
+      <div className="card stack w-full max-w-lg text-center p-8 sm:p-10">
+        <div className="icon-chip danger mx-auto flex !size-12 !rounded-2xl">
           <ShieldX size={24} aria-hidden="true" />
         </div>
+        <div>
+          <h1 className="m-0 text-xl font-bold tracking-tight">Access restricted</h1>
+          <p className="page-sub mt-1.5">This area is limited to administrative roles.</p>
+        </div>
         <Alert kind="error">You do not have permission to access the admin console.</Alert>
-        <div><Link className="btn secondary" href="/dashboard">Return to account overview</Link></div>
+        <div className="flex justify-center pt-1">
+          <Link className="btn secondary" href="/dashboard">Return to account overview</Link>
+        </div>
       </div>
-    </div>
+    </main>
   );
   return <>{children}</>;
 }
