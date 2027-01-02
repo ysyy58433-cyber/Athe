@@ -1,5 +1,7 @@
 # Final Delivery Report — Athe Auth & Security (Release Verification)
 
+> **Phase 1 reconciliation note (2026-01-02):** This is a historical report. Claims in this file were re-verified against source code during Phase 1 reconciliation. Where this file conflicts with current code/manifests, `reports/PHASE_1_REPORT_RECONCILIATION.md` and `reports/PHASE_1_VERIFICATION_MATRIX.md` are authoritative. Notably: SESS-007 (logout CSRF/origin missing) was disproven by code/tests; dependency versions/test counts may be historical snapshots.
+
 Date: 2026-12-31
 Source branch: `release-verification-1.0.0` (merged into `main`)
 Release source: `main` (merge commit `6d59bef4e010639087b73659deab2fdb77b57be3`; final report/packaging commit `0cdd98d6ab5ff72bcffaecc7fb51723732c027f2`)

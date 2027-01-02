@@ -31,7 +31,7 @@ Propose two compatible improvement paths for Athe: minimal safe hardening and a 
 - Compatibility: no schema change; API behavior only in dangerous edge case.
 - Regression risk: low.
 
-#### A2. Auth anti-abuse parity (P0/P1, AUTH-010/API-007/SESS-007)
+#### A2. Auth anti-abuse parity (P0/P1, AUTH-010/API-007; SESS-007 false positive)
 - Change: add rate-limit dependency/checks to refresh, register, forgot/reset, verify/resend, MFA verify; centralize limits in config.
 - Change: use `validate_csrf_and_origin` consistently for logout endpoints.
 - Change: make limiter fail-closed in prod/staging for auth-critical endpoints (or explicit `AUTH_RATE_LIMIT_FAIL_OPEN=false` default in prod).

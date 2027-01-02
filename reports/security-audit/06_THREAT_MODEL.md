@@ -70,7 +70,7 @@ Build a practical threat model for Athe/Auth-Security-Starter using confirmed ar
 | Spoofing | MFA challenge replay/abuse | `/v1/auth/login/2fa` | JTI one-time consume (`security_state.py`), short exp; memory fallback when Redis absent (AUTH-011) | Medium (env-dependent) |
 | Spoofing | Registration/email enumeration | `/v1/auth/register` | Duplicate returns 409 (AUTH-012); other flows mostly generic | Low/Medium (product-dependent) |
 | Tampering | Refresh token replay/theft reuse | refresh cookie + DB session hash | Rotation + reuse detection revokes sessions (`token_service.py`) | Low/Medium |
-| Tampering | CSRF on refresh/logout flows | cookie-auth endpoints | Refresh checks CSRF+Origin; logout lacks same validation and refresh lacks rate-limit (SESS-007/API-007) | Medium |
+| Tampering | CSRF on refresh/logout flows | cookie-auth endpoints | Refresh/logout/logout-all check CSRF+Origin; refresh lacks explicit rate-limit (AUTH-010/API-007; SESS-007 false positive) | Medium |
 | Repudiation | Admin/security action without traceability | admin/auth flows | Audit logs written for many actions (`audit_service.py`) | Low; monitoring/immutability unverified |
 | Information Disclosure | Access token exfiltration via XSS | frontend sessionStorage | Token stored/read in JS (`auth-context.tsx`, `api.ts`); no CSP seen (`next.config.ts`) | High impact if XSS occurs (FE-004/005) |
 | Information Disclosure | Secret/token leakage via logs/config | email console mode, env files | Reset/verify URLs printed when SMTP not configured (AUTH-015/INT-003); startup validator helps prod | Medium (env-dependent) |

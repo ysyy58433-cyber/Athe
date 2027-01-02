@@ -81,7 +81,7 @@ Benchmark Athe/Auth-Security-Starter against relevant external security-oriented
 
 | Recommendation | Classification | Justification | Compatibility with Athe stack |
 |---|---|---|---|
-| Add refresh-endpoint rate limiting + consistent CSRF/origin check on logout | Refactor existing architecture | Uses existing FastAPI deps/services/middleware; closes AUTH-010/SESS-007 without new deps | High (FastAPI/Redis already used) |
+| Add refresh-endpoint rate limiting + keep CSRF/origin check consistent (DRY) on logout | Refactor existing architecture | Uses existing FastAPI deps/services/middleware; closes AUTH-010 and reduces control drift (SESS-007 was false positive) | High (FastAPI/Redis already used) |
 | Make MFA one-time challenge state fail-closed when Redis unavailable outside dev | Refactor existing architecture | Existing `security_state.py` already has Redis + in-memory paths; needs policy/branch change | High |
 | Pin/document Argon2id parameters and add hash rehash policy tests | Reuse existing code / targeted fix | `PasswordHasher` already in use; align with FastAPI/pwdlib guidance | High |
 | Add breached-password check (top/common/breached corpus) beyond tiny hardcoded set | Build custom functionality (small) or introduce dependency (carefully) | Needed for V6.2.4/12; can start with larger local denylist, later k-anonymity/API if policy allows | Medium (dependency/policy decision) |

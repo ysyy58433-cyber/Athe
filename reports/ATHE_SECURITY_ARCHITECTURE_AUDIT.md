@@ -6,9 +6,11 @@
 
 ## 1. Executive Summary
 
-Athe/Auth-Security-Starter has a solid baseline security architecture for a custom auth service: Argon2 password hashing, server-side JWT access-token verification with session checks, hashed opaque refresh tokens with rotation/reuse detection, CSRF+Origin validation on refresh, TOTP MFA with encrypted secrets and one-time challenge JTI, tenant-scoped RBAC, audit logging, and startup config validation. (`backend/app/core/security.py:16-123`, `core/deps.py:20-100`, `services/token_service.py:22-117`, `services/auth_service.py:274-333`, `core/totp.py:16-64`, `core/security_state.py:16-48`, `services/rbac_service.py:44-55`, `api/routes_admin.py:28-40`, `scripts/validate_startup.py:26-75`)
+> **Phase 1 reconciliation (2026-01-02):** Re-verified against source code. **SESS-007 is a false positive** (logout/logout-all do validate CSRF+Origin). Dependency versions/test evidence were corrected to manifests and actual execution status.
 
-The main residual risks are not basic crypto failures but control-parity and governance gaps: last-admin tenant lockout (`RBAC-004`, `api/routes_admin.py:110-126` vs `374-386`), config-dependent anti-automation/MFA one-time-state behavior (`AUTH-010/011`, `core/rate_limit.py:56-84`, `core/security_state.py:18-49`), and browser-readable access-token custody (`SESS-009/FE-004`, `frontend/src/lib/auth-context.tsx:19-56`). No OAuth/OIDC, file upload, webhook, or AI integration code was found in inspected scope.
+Athe/Auth-Security-Starter has a solid baseline security architecture for a custom auth service: Argon2 password hashing, server-side JWT access-token verification with session checks, hashed opaque refresh tokens with rotation/reuse detection, CSRF+Origin validation on refresh/logout/logout-all, TOTP MFA with encrypted secrets and one-time challenge JTI, tenant-scoped RBAC, audit logging, and startup config validation. (`backend/app/core/security.py:16-123`, `core/deps.py:20-100`, `services/token_service.py:22-117`, `services/auth_service.py:274-357`, `core/totp.py:16-64`, `core/security_state.py:16-48`, `services/rbac_service.py:44-55`, `api/routes_admin.py:28-40`, `scripts/validate_startup.py:26-75`)
+
+The main residual risks are not basic crypto failures but control-parity and governance gaps: last-admin tenant lockout (`RBAC-004`, `api/routes_admin.py:110-126` vs `374-386`), missing explicit anti-automation controls on refresh/reset-password and config-dependent MFA one-time-state behavior (`AUTH-010/011`, `core/rate_limit.py:56-84`, `core/security_state.py:18-49`), and browser-readable access-token custody (`SESS-009/FE-004`, `frontend/src/lib/auth-context.tsx:19-56`). No OAuth/OIDC, file upload, webhook, or AI integration code was found in inspected scope.
 
 **Overall posture:** moderate residual risk; good candidate for staged hardening (Proposal A now, BFF token-custody refactor next). No compliance certification is claimed.
 
@@ -18,7 +20,7 @@ The main residual risks are not basic crypto failures but control-parity and gov
 |---|---|---|
 | Repo | `/workspaces/Athe` contains `Auth-Security-Starter/`, audit docs (`Athe.md`, `AUDIT_REPORT.md`, etc.) | Audit target is starter app |
 | Backend | FastAPI 0.128+, SQLAlchemy 2.x, Alembic, Pydantic v2, PyJWT, argon2-cffi, cryptography, pyotp, qrcode, redis, httpx (`backend/requirements.txt`) | Python 3.11+ (`pyproject.toml`) |
-| Frontend | Next.js 15.5.12, React 19.1, TypeScript 5.9, Tailwind 4 (`frontend/package.json`) | App Router (`frontend/src/app/*`) |
+| Frontend | Next.js ^16.5.3, React 19.1.0, TypeScript 5.9.3, Tailwind 4.2.2 (`frontend/package.json`) | App Router (`frontend/src/app/*`) |
 | Data stores | PostgreSQL 16, Redis 7 (`docker/docker-compose.yml`) | Redis optional in code paths |
 | Auth features | register/login/refresh/logout/reset/verify/change-password/MFA/TOTP/recovery codes/sessions/admin RBAC (`routes_auth.py`, `routes_mfa.py`, `routes_admin.py`) | Local auth only |
 | Deployment | Dockerfiles, compose, `.env.example`, `.env.production.example`, startup validator | Nginx config present (`docker/nginx.conf`) but not deeply reviewed |
@@ -55,7 +57,7 @@ The main residual risks are not basic crypto failures but control-parity and gov
 | Enumeration | Partial | Generic login/reset/resend; register returns 409 duplicate (`password_service.py:34-36`) |
 | Email verification/reset | Good | random tokens, hashed DB storage, expiry/one-time, reset revokes sessions (`token_service.py:119-159`, `password_service.py:99-147`) |
 | Refresh sessions | Good | DB-backed hashed opaque refresh, rotation, reuse detection (`token_service.py:56-88`) |
-| CSRF | Partial | Refresh protected; logout compares CSRF but skips shared origin helper (`routes_auth.py:63-73`) |
+| CSRF | Good (code) / partial (test depth) | Refresh/logout/logout-all validate CSRF + Origin; access token is bearer (not cookie) (`core/deps.py:92-100`, `services/auth_service.py:274-357`) |
 | Session lifecycle | Good | list/revoke/revoke-all, password change/reset revoke sessions, admin revocation (`session_service.py`, `password_service.py`) |
 | Cookie settings | Partial | HttpOnly refresh cookie; Secure/SameSite configurable, defaults risky off localhost (`config.py:37-41,103-106`) |
 | Frontend token custody | Risky | access token in sessionStorage (`auth-context.tsx:19-56`) |
@@ -75,7 +77,7 @@ The main residual risks are not basic crypto failures but control-parity and gov
 - Request body max-size middleware returns 413 (`main.py:79-107`).
 - Validation uses Pydantic schemas (`schemas/auth.py`, `schemas/admin.py`).
 - No raw SQL string interpolation observed; ORM used (`SELECT 1` only in health).
-- Rate limit exists for login only (`services/auth_service.py:127-128`); missing on refresh/register/reset/verify/MFA endpoints (AUTH-010/API-007).
+- Rate limits exist for login/register/forgot-password/resend-verification/verify-email/MFA setup/confirm/disable/recovery-regen and MFA-login verify (`services/auth_service.py`, `password_service.py`, `mfa_service.py`); explicit limits missing for refresh and reset-password (AUTH-010/API-007).
 - Error handling returns generic 500 (`main.py:144-148`); tests confirm 401/403/404/405/413 paths.
 
 ## 8. Database and Data Protection Analysis
@@ -119,7 +121,7 @@ See Table C. Highest-value reuse is internal: `token_service`, `deps.require_per
 | ID | Severity | Confirmed issue | Evidence |
 |---|---|---|---|
 | RBAC-004 | HIGH | Last active tenant admin can be deactivated; lockout path | `api/routes_admin.py:110-126` lacks last-admin guard; role-unassign has guard at `374-386` |
-| SESS-007 | LOW | Logout CSRF/origin validation inconsistent with refresh | `routes_auth.py:63-73` manual cookie compare only; refresh uses `validate_csrf_and_origin` (`deps.py:92-100`) |
+| SESS-007 | FALSE POSITIVE | Logout/logout-all were reported as missing origin validation | `services/auth_service.py:317-357` calls `validate_csrf_and_origin()` and CSRF hash compare for logout/logout-all; tests `tests/test_auth_flows.py:149-153`, `tests/test_security_verification.py:155-166` |
 
 *Note:* Other high-impact items are classified as architectural weaknesses/missing controls with strong evidence but context-dependent exploitability.
 
@@ -198,7 +200,7 @@ Preserve the existing FastAPI/Next.js/Postgres/Redis architecture and harden it.
 | AUTH-011 | `core/security_state.py`, `services/auth_service.py` | MEDIUM | MFA one-time JTI state falls back to in-memory when Redis unavailable | In-memory fallback (`security_state.py:18-49`); MFA challenge consume required (`auth_service.py:244-252`) but durability depends on env | Require Redis/DB one-time store outside dev; fail closed if unavailable |
 | FE-005 / API-006 | `frontend/next.config.ts`, frontend deploy | MEDIUM | Missing frontend security headers/CSP | No headers/CSP config in `next.config.ts`; backend sets headers only (`backend/app/main.py:131-141`) | Add CSP, frame/referrer/permissions/content-type policies, HSTS at edge |
 | AUTH-009 | `backend/app/core/security.py` | MEDIUM | Argon2 parameters not pinned; breached-password screening minimal | `PasswordHasher()` defaults (`security.py:16`); tiny common-password set (`:33-41`) | Pin/tune Argon2id params; add breached-password/top-N check; document policy |
-| SESS-007 | `backend/app/api/routes_auth.py`, `core/deps.py` | LOW | Logout CSRF/origin validation inconsistent with refresh | Refresh uses `validate_csrf_and_origin` (`deps.py:92-100`); logout manual compare only (`routes_auth.py:63-73`) | Reuse shared CSRF+origin validation for logout/logout-all |
+| SESS-007 | `backend/app/services/auth_service.py`, `core/deps.py` | NONE (false positive) | Logout CSRF/origin validation reported missing | Code validates CSRF+Origin for logout/logout-all (`auth_service.py:317-357`) | Remove from remediation backlog; optional DRY refactor only |
 | AUTH-012 | `backend/app/services/password_service.py` | LOW | Registration enables account enumeration | Duplicate email returns 409 "Email already registered" (`password_service.py:34-36`) | Generic response / same UX for existing/new or explicit risk acceptance |
 | AUTH-015 / INT-003 | `backend/app/services/email_service.py` | LOW | Console email mode logs reset/verify tokens | Tokens printed in URLs (`email_service.py:27-48`) | Mask/disable token logging outside local dev; use mail catcher |
 | DB-004 | auth routes/services | INFORMATIONAL | Manual transaction commit/rollback pattern | Commits/rollbacks in routes (e.g. `routes_auth.py:41-47,56-60`) with service flushes | Request-scoped transaction/UoW boundary |
@@ -236,7 +238,7 @@ Preserve the existing FastAPI/Next.js/Postgres/Redis architecture and harden it.
 | V6.2.1/V6.2.4/V6.2.12 password policy & breached passwords | Partial/Gap | `core/security.py:23-41` min12 + small denylist; no breached corpus | No top-3000/breached-password screening; min < 15 recommendation | P1 |
 | V6.3.1/V6.1.1 anti-automation controls | Partial | `core/rate_limit.py:56-84`, login limited in `auth_service.py:127-128` | Missing endpoint coverage/parity; fail-open non-prod | P0 |
 | V6.5.1/V6.5.5/V6.6.2 MFA one-time binding/lifetime | Partial | `security_state.py:31-48`, challenge JWT in `auth_service.py` | In-memory fallback weakens replay resistance in some deployments | P1 |
-| V7.2.2/V7.2.3/V7.4.1 session token mgmt/termination | Pass (code evidence) | `token_service.py:22-117`, `session_service.py` | Minor: logout CSRF/origin parity (`SESS-007`) | P2 |
+| V7.2.2/V7.2.3/V7.4.1 session token mgmt/termination | Pass (code evidence) | `token_service.py:22-117`, `session_service.py`, `auth_service.py:317-357` | Minor: add explicit regression for logout missing-CSRF case (defense-in-depth) | P2 |
 | V7.3.1/V7.3.2 session timeout/inactivity | Partial | access 15m / refresh 30d in `config.py:31-32`; rotation extends refresh | No inactivity timeout / reauth policy documented | P2 |
 | V8.2.1/V8.2.2 access control | Partial | `deps.py:65-89`, tenant filters in `routes_admin.py` | Last-admin deactivation lockout path (RBAC-004) | P0 |
 | V3.3.1/V3.5.1 cookie/CSRF protections | Partial | refresh cookie set (`auth_service.py:96-120`); CSRF/origin on refresh | Logout CSRF/origin parity; cookie prefixes/Secure defaults by env | P1 |

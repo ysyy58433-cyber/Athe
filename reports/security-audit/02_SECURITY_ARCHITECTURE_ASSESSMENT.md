@@ -101,7 +101,7 @@ Perform a detailed security architecture review of authentication, session/cooki
 
 **Weaknesses / risks**
 - **SESS-006 (medium): Cookie Secure defaults to false and SameSite defaults to lax (config-dependent).** Defaults are `refresh_token_cookie_secure=False`, `samesite=lax` (`config.py:37-41`); production validator requires secure=true (`config.py:103-104`) but non-prod deployments may still use insecure cookies. SameSite lax is generally reasonable for same-site flows but should be paired with strict Origin/CSRF protections (present on refresh/logout).
-- **SESS-007 (low): Logout endpoints do not call `validate_csrf_and_origin()` (Origin check omitted) though they do CSRF hash compare.** `refresh_tokens` calls `validate_csrf_and_origin()` (`auth_service.py:276`), but `logout`/`logout_all` only compare CSRF header to hash derived from refresh cookie (`341-345,360-364`). Impact limited because attacker cannot know refresh token to compute matching CSRF value; still inconsistent defense-in-depth.
+- **SESS-007 (false positive, reconciled 2026-01-02):** Logout/logout-all do validate CSRF and Origin. `logout()`/`logout_all()` call `validate_csrf_and_origin()` and also compare CSRF header to refresh-token hash (`services/auth_service.py:317-357`, `core/deps.py:92-100`). Tests cover missing/invalid CSRF and bad Origin cases (`tests/test_security_verification.py:155-166`, `tests/test_auth_flows.py:149-153`).
 - **SESS-008 (low): Refresh token reuse revokes all sessions, but only when a previous-hash match is presented.** This is good; however reuse detection depends on DB-stored previous hash for the same session record and normal token lookup path. No device-binding or absolute refresh-family metadata beyond previous hash was observed.
 - **SESS-009 (info): Access token stored in browser sessionStorage.** Frontend stores access token in `sessionStorage` and keeps it in memory (`frontend/src/lib/auth-context.tsx:19-56`, `api.ts:4-57`). This avoids persistent localStorage but remains XSS-exfiltrable; refresh token is HttpOnly cookie.
 
@@ -174,7 +174,7 @@ Perform a detailed security architecture review of authentication, session/cooki
 - **FE-004 (medium): Access token is stored in sessionStorage (XSS-sensitive).** Token persistence in `sessionStorage` (`auth-context.tsx:19,33,49-56`, `api.ts`) means any successful XSS can exfiltrate/use access token until expiry. Refresh token is HttpOnly cookie, which reduces but does not eliminate session takeover risk.
 - **FE-005 (low): Frontend security headers/CSP are not configured in Next.js.** `next.config.ts` only sets `output: "standalone"` and `reactStrictMode` (`frontend/next.config.ts`). No explicit CSP, frame, referrer, or permissions headers in app config.
 - **FE-006 (low): Client-side route protection is not fully assessed here.** Admin page uses client-side data loading and backend enforcement appears authoritative; however UI-level authorization/redirect behavior across all admin/dashboard pages was not exhaustively reviewed.
-- **FE-007 (info): Next.js/React versions are very recent; dependency vulnerability status unverified.** `frontend/package.json` uses Next `^16.5.3` and React `19.1.0`; no audit executed.
+- **FE-007 (info): Next.js/React versions are recent; dependency vulnerability status unverified.** `frontend/package.json` uses Next `^16.5.3` and React `19.1.0`; no audit executed.
 
 ## Confirmed Facts vs Assumptions
 - **Confirmed:** Core auth/session/RBAC controls described above exist in code; refresh cookie is HttpOnly and CSRF/origin checks exist for refresh/logout/logout-all; MFA secrets encrypted; tokens/recovery codes hashed; admin endpoints enforce permission deps and tenant checks.
@@ -190,7 +190,7 @@ Perform a detailed security architecture review of authentication, session/cooki
 ## Recommendations
 1. Pin/document Argon2 parameters and align with OWASP/password-hashing guidance (AUTH-009).
 2. Add per-account/device-aware throttling for login/MFA/reset and rate-limit refresh/logout-sensitive endpoints; ensure fail-closed/rate-limit parity for MFA one-time state (AUTH-010/011/API-007).
-3. Make logout/logout-all consistently enforce Origin via `validate_csrf_and_origin()` and consider uniform CSRF middleware for cookie-auth flows (SESS-007).
+3. ~~Make logout/logout-all consistently enforce Origin... (SESS-007)~~ **Reconciled:** already enforced in `services/auth_service.py`; optional DRY refactor only.
 4. Add last-active-admin protection on deactivation/role changes and review superadmin governance (RBAC-004/005).
 5. Add frontend security headers/CSP at proxy/app layer and document XSS-hardening expectations given sessionStorage token model (SESS-009/FE-004/FE-005).
 6. Standardize DB transaction boundaries (unit-of-work) and add index/review for `previous_refresh_token_hash` lookup path (DB-004/DB-005).

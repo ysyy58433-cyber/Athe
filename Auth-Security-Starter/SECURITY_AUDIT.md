@@ -1,5 +1,7 @@
 # Security Audit (Phase 5)
 
+> **Phase 1 reconciliation note (2026-01-02):** This is a historical report. Claims in this file were re-verified against source code during Phase 1 reconciliation. Where this file conflicts with current code/manifests, `reports/PHASE_1_REPORT_RECONCILIATION.md` and `reports/PHASE_1_VERIFICATION_MATRIX.md` are authoritative. Notably: SESS-007 (logout CSRF/origin missing) was disproven by code/tests; dependency versions/test counts may be historical snapshots.
+
 Date: 2027-01-01 (commercialization Phase 5 verification; prior review 2026-12-31)
 Scope: `Auth-Security-Starter/` backend (`FastAPI`), frontend (`Next.js`), auth/session/RBAC/MFA flows, config, Docker exposure, dependencies.
 Method: static code review + targeted dynamic verification (pytest + live production Docker stack) + automated scans (`bandit`, `pip-audit`, `npm audit --omit=dev`).

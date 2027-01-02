@@ -36,7 +36,7 @@ Review license and supply-chain risk for Athe and for external repositories cons
 
 #### Backend (`backend/requirements.txt`)
 - FastAPI `>=0.128.0,<1.0.0`
-- Uvicorn `>=0.34.0,<1.0.0`
+- uvicorn `>=0.32.1,<1.0.0` (manifest)
 - SQLAlchemy `>=2.0.36,<3.0.0`
 - Alembic `>=1.14.0,<2.0.0`
 - psycopg `>=3.2.3,<4.0.0`
@@ -47,8 +47,8 @@ Review license and supply-chain risk for Athe and for external repositories cons
 - pyotp, qrcode, redis, python-multipart, httpx
 
 #### Frontend (`frontend/package.json`)
-- Runtime: `next ^15.5.12`, `react ^19.1.0`, `react-dom ^19.1.0`
-- Dev: `typescript ^5.9.3`, `@types/*`, `tailwindcss ^4.1.18`, `@tailwindcss/postcss`
+- Runtime: `next ^16.5.3`, `react 19.1.0`, `react-dom 19.1.0` (manifest)
+- Dev: `typescript ^5.9.3`, `@types/*`, `tailwindcss ^4.2.2`, `@tailwindcss/postcss`, Playwright `^1.58.2`, Vitest `^3.2.4` (manifest)
 - Package manager metadata: `pnpm@10.x`
 
 **Observation:** Version ranges are used (normal) but there is no pinned lock strategy documented in audit scope for Python (no `requirements.lock`/`uv.lock`/`poetry.lock` seen in backend). Frontend has `package-lock.json` present.
