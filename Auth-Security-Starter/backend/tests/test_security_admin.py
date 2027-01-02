@@ -124,6 +124,28 @@ def test_cross_tenant_isolation(client, mail):
     assert client.patch(f"/api/v1/admin/users/{id_b}/status", json={"is_active": False}, headers=headers_a).status_code == 404
 
 
+def test_cannot_deactivate_last_active_admin(client, mail):
+    register_and_verify(client, mail, email="admin@example.com")
+    register_and_verify(client, mail, email="member@example.com")
+    _promote_admin("admin@example.com")
+
+    admin_token = login(client, email="admin@example.com")["access_token"]
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    users = client.get("/api/v1/admin/users", headers=admin_headers).json()["items"]
+    admin_user = next(u for u in users if u["email"] == "admin@example.com")
+
+    r = client.patch(f"/api/v1/admin/users/{admin_user['id']}/status", json={"is_active": False}, headers=admin_headers)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Cannot deactivate the last active admin in the tenant"
+
+    _promote_admin("member@example.com")
+    member_token = login(client, email="member@example.com")["access_token"]
+    member_headers = {"Authorization": f"Bearer {member_token}"}
+    r2 = client.patch(f"/api/v1/admin/users/{admin_user['id']}/status", json={"is_active": False}, headers=member_headers)
+    assert r2.status_code == 200, r2.text
+
+
 def test_admin_pagination_and_filters(client, mail):
     register_and_verify(client, mail, email="admin@example.com")
     register_and_verify(client, mail, email="member@example.com")

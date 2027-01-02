@@ -111,6 +111,8 @@ def forgot_password(db: Session, *, email: str, tenant_id: str | None, request: 
 
 
 def reset_password(db: Session, *, token: str, new_password: str, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="reset_password", limit=settings.password_reset_rate_limit_per_minute)
     policy_error = validate_password_policy(new_password)
     if policy_error:
         raise HTTPException(status_code=400, detail=policy_error)
@@ -135,6 +137,8 @@ def reset_password(db: Session, *, token: str, new_password: str, request: Reque
 
 
 def change_password(db: Session, *, user: User, current_password: str, new_password: str, request: Request) -> dict:
+    settings = get_settings()
+    enforce_rate_limit(request, scope="change_password", limit=settings.password_reset_rate_limit_per_minute)
     policy_error = validate_password_policy(new_password)
     if policy_error:
         raise HTTPException(status_code=400, detail=policy_error)

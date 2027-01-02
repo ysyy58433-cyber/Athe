@@ -31,6 +31,8 @@ class SecurityState:
             except Exception:
                 if self.settings.is_production and self.settings.rate_limit_fail_closed_in_production:
                     return False
+        elif self.settings.is_production and self.settings.rate_limit_fail_closed_in_production:
+            return False
         now = time.time()
         q = self._memory[key]
         while q and q[0] <= now - ttl_seconds:

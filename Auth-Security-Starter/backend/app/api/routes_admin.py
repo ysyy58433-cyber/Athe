@@ -106,6 +106,23 @@ def set_user_status(
         raise HTTPException(status_code=404, detail="User not found")
     if user.id == actor.id and not payload.is_active:
         raise HTTPException(status_code=400, detail="Cannot deactivate your own account")
+    if not payload.is_active and user.is_active:
+        admin_role = db.scalar(select(Role).where(Role.tenant_id == user.tenant_id, Role.name == "admin"))
+        if admin_role:
+            is_admin = db.scalar(
+                select(func.count()).select_from(UserRole).where(
+                    UserRole.tenant_id == user.tenant_id, UserRole.user_id == user.id, UserRole.role_id == admin_role.id
+                )
+            )
+            if int(is_admin or 0) > 0:
+                active_admins = db.scalar(
+                    select(func.count())
+                    .select_from(UserRole)
+                    .join(User, User.id == UserRole.user_id)
+                    .where(UserRole.tenant_id == user.tenant_id, UserRole.role_id == admin_role.id, User.is_active.is_(True))
+                )
+                if int(active_admins or 0) <= 1:
+                    raise HTTPException(status_code=400, detail="Cannot deactivate the last active admin in the tenant")
     user.is_active = payload.is_active
     user.updated_at = utcnow()
     if not payload.is_active:

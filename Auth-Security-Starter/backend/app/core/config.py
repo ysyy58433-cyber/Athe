@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     password_reset_rate_limit_per_minute: int = Field(default=5, ge=1)
     verify_email_rate_limit_per_minute: int = Field(default=10, ge=1)
     mfa_rate_limit_per_minute: int = Field(default=10, ge=1)
+    refresh_rate_limit_per_minute: int = Field(default=30, ge=1)
     password_min_length: int = Field(default=12, ge=8)
     account_lockout_threshold: int = Field(default=10, ge=3)
     account_lockout_minutes: int = Field(default=15, ge=1)

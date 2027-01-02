@@ -16,6 +16,7 @@ from app.core.security import (
     decode_token,
     hash_password,
     hash_token,
+    needs_password_rehash,
     utcnow,
     verify_password,
 )
@@ -145,6 +146,9 @@ def login_user(db: Session, *, email: str, password: str, tenant_id: str | None,
         handle_failed_login(db, user=user, tenant_id=tenant.id, email=email_n, request=request)
         raise generic_error
 
+    if needs_password_rehash(user.password_hash):
+        user.password_hash = hash_password(password)
+
     if not user.is_active:
         audit(db, action="auth.login_disabled", tenant_id=user.tenant_id, actor_user_id=user.id, target_user_id=user.id, request=request)
         db.commit()
@@ -243,6 +247,7 @@ def verify_mfa_login(db: Session, *, challenge_token: str, code: str, request: R
 
 def refresh_tokens(db: Session, *, request: Request, response: Response) -> dict:
     settings = get_settings()
+    enforce_rate_limit(request, scope="refresh", limit=settings.refresh_rate_limit_per_minute)
     validate_csrf_and_origin(request)
     token = request.cookies.get(settings.refresh_token_cookie_name)
     if not token:

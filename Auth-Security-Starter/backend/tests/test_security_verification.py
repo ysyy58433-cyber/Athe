@@ -109,6 +109,30 @@ def test_expired_tokens_are_rejected(client, mail):
     assert client.post("/api/v1/auth/reset-password", json={"token": reset_token, "new_password": "AnotherStrong123!"}).status_code == 400
 
 
+def test_refresh_rate_limited(client, mail, monkeypatch):
+    register_and_verify(client, mail)
+    login(client)
+    from app.core.config import get_settings
+    settings = get_settings()
+    monkeypatch.setattr(settings, "refresh_rate_limit_per_minute", 2)
+    responses = []
+    for _ in range(5):
+        csrf = client.cookies.get("ass_csrf")
+        assert csrf
+        responses.append(client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf}))
+    assert any(r.status_code == 429 for r in responses)
+
+
+def test_reset_password_rate_limited(client, mail, monkeypatch):
+    from app.core.config import get_settings
+    settings = get_settings()
+    monkeypatch.setattr(settings, "password_reset_rate_limit_per_minute", 2)
+    responses = []
+    for _ in range(4):
+        responses.append(client.post("/api/v1/auth/reset-password", json={"token": "bad-token", "new_password": "AnotherStrong123!"}))
+    assert any(r.status_code == 429 for r in responses)
+
+
 def test_refresh_rotation_and_reuse_detection_revokes_all_sessions(client, mail):
     register_and_verify(client, mail)
     first = login(client)
@@ -162,6 +186,9 @@ def test_csrf_and_origin_protection(client, mail):
     assert client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf, "Origin": "https://evil.example.com"}).status_code == 403
     assert client.post("/api/v1/auth/refresh", headers={"X-CSRF-Token": csrf, "Origin": "http://localhost:3000"}).status_code == 200
     assert client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf, "Origin": "https://evil.example.com"}).status_code == 403
+    assert client.post("/api/v1/auth/logout").status_code == 403
+    assert client.post("/api/v1/auth/logout-all").status_code == 403
+    assert client.post("/api/v1/auth/logout-all", headers={"X-CSRF-Token": csrf, "Origin": "https://evil.example.com"}).status_code == 403
 
 
 def test_rate_limiting_enforced(client, mail, monkeypatch):
